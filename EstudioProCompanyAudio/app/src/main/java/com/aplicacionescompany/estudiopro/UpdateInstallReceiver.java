@@ -17,10 +17,10 @@ public final class UpdateInstallReceiver extends BroadcastReceiver {
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent confirmation;
             if (Build.VERSION.SDK_INT >= 33) {
-                confirmation = intent.getParcelableExtra(PackageInstaller.EXTRA_INTENT, Intent.class);
+                confirmation = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
             } else {
                 //noinspection deprecation
-                confirmation = (Intent) intent.getParcelableExtra(PackageInstaller.EXTRA_INTENT);
+                confirmation = (Intent) intent.getParcelableExtra(Intent.EXTRA_INTENT);
             }
             if (confirmation != null) {
                 confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
