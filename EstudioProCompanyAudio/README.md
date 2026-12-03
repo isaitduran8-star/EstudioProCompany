@@ -1,70 +1,24 @@
-# Estudio Pro Company — versión estable 2.0 (fuente candidata, pendiente de compilar y probar)
+# Estudio Pro Company para Android
 
-Aplicación Android nativa en Java, con interfaz propia y accesible. Identificador conservado: `com.aplicacionescompany.estudiopro`. Esta edición adapta funciones del proyecto **Estudio Café Tecnológico**, creado por `dioniciotrinidad93-cell`, bajo licencia MIT; el aviso de copyright y la licencia íntegra se conservan en `LICENSE-ORIGINAL-MIT.txt` y en el APK.
+Aplicación Android nativa accesible en Java, paquete `com.aplicacionescompany.estudiopro`. Código abierto derivado bajo MIT con avisos de terceros incluidos.
 
-## Audio
+## Versión estable 2.0
 
-- Grabar audio, mezclar, recortar, unir, cambiar velocidad, aplicar efectos, fundidos, normalización y atenuación de sonidos bajos. En el mezclador se pueden automatizar los volúmenes de voz y música con puntos por tiempo; la vista previa usa esa automatización. Los audios unidos permiten transiciones de fundido cruzado, además de pausas.
-- Convertir, dividir y procesar por lotes a M4A, WAV o MP3. MP3 usa Jump3r 1.0.5; permite calidad de 128, 192 o 256 kb/s.
-- Separación local de voz e instrumental con Demucs: modelo int8 se descarga al pedirlo (~80,2 MiB), su SHA-256 se verifica y se guarda en filesDir privado (no incluido en APK); después funciona offline. Produce dos WAV, con límite de 3 minutos. Antes de inferir revisa RAM libre/total y núcleos: hasta 4 hilos y lotes mayores en equipos con recursos altos; 1 hilo/lote 1 si Android reporta RAM libre baja. No exige 2 GB libres para iniciar. Acelera cambiando la configuración del runtime, no los pesos, y usa CPU/batería. Si falla, muestra mediciones y permite reintentar conservador sin volver a elegir el archivo.
-- Editor por fragmentos: elegir varios tramos en una grabación, moverlos, escucharlos por separado, previsualizar la secuencia y exportarla como un nuevo audio.
-- Revisar el nivel máximo, muestras cercanas al clipping y una vista compacta de niveles; comparar audio original con la versión editada y activar un limitador suave opcional.
-- Cambiar estéreo a mono, copiar un canal a ambos lados o intercambiar canales.
-- Atenuar sonidos bajos y ruido de fondo con umbral gradual; no separa habla y ruido, por lo que puede bajar voces suaves.
-- Ecualización sencilla de graves y agudos, con limitación suave de picos.
-- Reproductor integrado para reproducir, pausar, detener, avanzar, retroceder y buscar en los audios generados. La pantalla de resultado de cada tarea muestra los audios que produjo.
-- Actualizar título, artista y álbum de un resultado guardado cuando MediaStore permita editarlo.
-- Editar etiquetas ID3v2.3 de MP3 (título, artista, álbum) sin volver a comprimir el audio; administrar resultados de la app en una biblioteca, abrirlos, renombrarlos, reproducir o compartir audio y borrar archivos.
-- Preparar un tono M4A para Ringtones/Estudio Pro Company; elegirlo después depende de las opciones del teléfono.
-- Texto a voz con los motores instalados: cada bloque tiene su etiqueta de motor, texto y una voz predeterminada o elegida de las que el motor publica. Se pueden guardar varios guiones con nombre, administrarlos, ajustar pronunciación mediante sustituciones y usar las pausas entre bloques. La app ya no reemplaza automáticamente la voz predeterminada de Android por una voz offline de menor calidad; conserva la configuración del motor, salvo que se elija voz por bloque. El guion se guarda automáticamente. WAV es el formato inicial para evitar una compresión con pérdida adicional; también se puede exportar M4A o MP3. La app no envía el texto a un servicio de voz propio, pero un motor del teléfono puede usar red o limitar voces/texto.
-- Clonar voz es independiente de Texto a voz: no muestra motores TTS del dispositivo, que siguen disponibles solo en Texto a voz. Se puede elegir o grabar la referencia, escucharla antes de generar y borrarla. La referencia queda en almacenamiento privado. La ruta de clonación usa Pocket TTS como único motor: descarga bajo petición el paquete español FP32 (207.487.086 bytes comprimidos, ~419 MiB expandidos), verifica el SHA-256 publicado, procesa referencia y texto localmente y permite escuchar la salida. Usa WAV/M4A y otros formatos que el decodificador del teléfono admita; referencia recomendada de 5–15 s, 3–30 s aceptados; texto hasta 300 caracteres. El motor genera PCM mono de 24 kHz. El usuario confirmó que Pocket TTS funciona en su teléfono. Solo se descarga el modelo; el audio de referencia y el texto se procesan localmente.
-- Gradium/Phonon es una ruta independiente en Inicio, separada de Texto a voz con motores del teléfono y de Clonar voz con Pocket TTS. Su pantalla tiene un gestor interno para importar `.safetensors`, aviso configurable de licencia/consentimiento, importación de checkpoint desde una carpeta de almacenamiento con `config.json`, `tokenizer.json` y pesos, y campo propio de texto con síntesis local mediante `libptts_ffi.so`. Se usa el checkpoint español Phonon 40m de Hugging Face, que requiere aceptar términos y descargarlo por separado; el modelo CC BY-NC 4.0 no permite uso comercial. La voz se copia a `voices/` del modelo y se selecciona por nombre base. Salida WAV PCM 24 kHz mono. El runtime Android se enlaza vía JNA 5.17.0 y se limita a arm64-v8a; la biblioteca se obtuvo del lanzamiento comunitario Phonon TTS v1.1.0 y se verificó con el hash publicado de la APK. La síntesis se ejecuta localmente. Los pesos del modelo no van en la APK.
-- Proyectos de audio persistentes, con hasta cinco versiones PCM, marcadores temporales, vista previa desde el tiempo elegido, recuperación del último proyecto, respaldo ZIP e importación de respaldos. Los proyectos se guardan en el almacenamiento privado de la app y pueden ocupar mucho espacio.
+La APK arm64-v8a fue compilada, alineada y firmada; se verificaron paquete, versionCode 32, versionName 2.0 y firma v3. **Todavía falta probarla en un teléfono.** Android siempre muestra su confirmación de instalación; el actualizador no instala en silencio.
 
-## Video y subtítulos
+- [Descargar Estudio Pro Company 2.0 (APK)](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/EstudioProCompany-2.0-release-signed.apk)
+- [Manifiesto de actualización](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/version.json)
+- [Ver lanzamientos y código fuente](https://github.com/isaitduran8-star/EstudioProCompany/releases)
+- Archivo fuente completo: `EstudioProCompanyAudio-source-2.0.tar.gz` en los archivos del Release.
 
-- Crear videos, añadir audio, unir videos, guardar y recuperar proyectos de video.
-- Biblioteca de videos de ejemplo: descarga opcional de un tráiler corto Big Buck Bunny directamente desde Blender Foundation. Se guarda en Películas/Estudio Pro Company para seleccionarlo desde herramientas de video. Antes de abrir la biblioteca y antes de descargar aparece, por defecto, un aviso de derechos y uso personal no comercial; se puede ocultar en Configuración y las fichas siguen accesibles. La ficha de cada recurso indica fuente, crédito y tamaño. El clip no se incluye en la APK; SHA-256 se verifica tras descargarlo. Revisar `third_party/BLENDER-SAMPLE-VIDEO-NOTICE.txt` y la ficha oficial; Blender Foundation no avala la app. Esta primera compilación incluye un recurso verificado y no una biblioteca extensa.
-- Actualizador: comprueba automáticamente cada 24 horas al iniciar (opcional y configurable) y ofrece buscar manualmente desde Configuración. Descarga solo de un manifiesto HTTPS de lanzamientos oficiales, valida paquete, versionCode, SHA-256 y certificado de firma, y después entrega el archivo a PackageInstaller. Android siempre muestra su confirmación: no es posible una instalación silenciosa en teléfonos normales. Para que funcione, las APK y `version.json` se publicarán como assets de Releases en el repositorio público `isaitduran8-star/EstudioProCompany`, que también alojará el código abierto. El repositorio privado de compilación seguirá separado y sin publicarse. Ejemplo de manifiesto: `third_party/ESTUDIO-PRO-UPDATE-MANIFEST-EXAMPLE.json`.
-- Extraer segmentos de video sin recodificar. El inicio puede ajustarse al fotograma clave anterior.
-- Comprimir video H.264 con el codificador disponible en el dispositivo y comparar tamaño, resolución y duración antes/después; se puede conservar resolución o reducir a 75 % o 50 % del ancho y alto. El modo es experimental y depende de códecs del teléfono; el audio se copia sin recodificar.
-- Rotar video cambiando metadatos de orientación sin recodificar; algunos reproductores pueden ignorar esos metadatos.
-- Añadir texto a un tramo y colocarlo arriba, al centro o abajo, además de una imagen como marca de agua en una esquina. Para esta superposición se recodifica H.264 y se limita la salida a 2,5 megapíxeles; revisar el resultado en el teléfono.
-- Crear subtítulos SRT, importarlos, editar textos y tiempos, desplazar la sincronización, guardar borradores y compartir el archivo junto con un video.
-- Incrustar textos temporizados del guion SRT en una copia de un video H.264. Esta operación vuelve a codificar la imagen; requiere códecs compatibles y limita la salida a 2,5 megapíxeles para moderar la memoria. El SRT original queda separado y no se modifica. Se puede reordenar subtítulos en la lista.
+La app comprueba actualizaciones automáticamente como máximo una vez cada 24 horas y permite buscarlas manualmente desde Configuración. Verifica paquete, versionCode, SHA-256 y certificado de firma antes de abrir el instalador de Android.
 
-## Tareas, almacenamiento e interfaz
+## Compatibilidad y avisos
 
-- Las tareas largas muestran porcentaje, tienen botón para cancelar y activan una notificación de primer plano mientras la app las procesa.
-- Configuración incluye limpieza de archivos temporales; no elimina proyectos ni medios exportados.
-- Inicio contiene las funciones. Acerca de y Licencias y créditos están en Configuración. La app conserva enlaces a Telegram, WhatsApp y YouTube de Aplicaciones Company.
-- Diálogo de bienvenida al iniciar con explicación y contacto WhatsApp; créditos se presentan una vez al primer inicio. Configuración ofrece interruptores para el diálogo de salida y la bienvenida, y mantiene los créditos accesibles.
-- Atrás en Inicio pide confirmación para salir, salvo que se desactive en Configuración. Atrás en pantallas internas sigue regresando al apartado anterior.
-- La interfaz usa textos y botones grandes para lectores de pantalla; el manejo real debe probarse en el dispositivo.
+- Requiere Android 10 / API 29 o posterior y dispositivo arm64-v8a; no funciona en teléfonos solo de 32 bits.
+- Los pesos/checkpoints de Phonon español y Pocket TTS se descargan por separado. El checkpoint Phonon español es CC BY-NC 4.0, no comercial.
+- El modelo Demucs se descarga por separado. Mientras se aclara la contradicción de licencia de los pesos, su uso queda limitado a evaluación personal no comercial.
+- El clip Big Buck Bunny se descarga desde Blender Foundation con atribución CC BY 3.0; el aviso de derechos y crédito está en el código fuente.
+- Lee `LICENSE-ORIGINAL-MIT.txt`, `third_party/` y los avisos dentro del archivo fuente antes de redistribuir.
 
-## Límites y compatibilidad
-
-- Compresión y subtítulos incrustados requieren entrada H.264 y decodificador/codificador YUV que admita el teléfono; no están verificados en dispositivo real.
-- La extracción de video es rápida, no exacta al fotograma; el comienzo se redondea a un fotograma clave.
-- El guion SRT permanece separado incluso cuando se crea una copia con textos incrustados. El texto se dibuja en una franja inferior con sombra; revisar legibilidad, sincronización e imagen resultante antes de borrar el original.
-- Los proyectos de video ya tienen el autoguardado del proyecto original; los respaldos ZIP de esta tanda son para proyectos de audio.
-- La síntesis TTS depende de que haya al menos un motor con `synthesizeToFile` funcional y datos de voz adecuados. Algunas voces del sistema pueden usar red o tener restricciones del proveedor. La app ahora respeta la voz predeterminada del motor y permite seleccionar voces publicadas por él; si la propia síntesis del motor sale saturada o de baja calidad, la app no puede reconstruir detalles que ya no están en el audio generado. El funcionamiento depende de los motores y voces disponibles en cada teléfono.
-- El usuario reportó que en la 1.18-prealpha Phonon y la separación Demucs funcionaron excelente. La compatibilidad en otros modelos y el funcionamiento de cada códec, motor, flujo y función no están garantizados por esa prueba. La biblioteca de videos es nueva en esta compilación y requiere prueba en dispositivo.
-
-## Licencias de terceros
-
-- Proyecto base Estudio Café Tecnológico: MIT; ver `LICENSE-ORIGINAL-MIT.txt`.
-- Jump3r 1.0.5, coordenada Maven `de.sciss:jump3r:1.0.5`: LGPL 2.1 o posterior. Se incluye el JAR en `app/libs`, el artefacto fuente y POM en `third_party`, y el texto íntegro de la licencia `third_party/LGPL-2.1.txt`. El APK incluye la licencia y el aviso de Jump3r en sus assets. El script manual de compilación permite sustituir/recompilar el JAR.
-- ONNX Runtime Android 1.20.0 y la biblioteca `demucs-onnx` Java de Hamidreza Sadeghi se incluyen bajo MIT con avisos en assets/third_party. Sus binarios Android empaquetados son solo arm64-v8a.
-- Pocket TTS incluye el runtime C++ de VolgaGerm bajo MIT y la biblioteca JNI de Pocket TTS Android Engine 0.5.7, cuyo código está bajo AGPL-3.0; se incluyen fuentes y avisos correspondientes. El paquete de pesos no se integra en la APK: se descarga desde el lanzamiento oficial de comunidad, se verifica y conserva la atribución CC BY 4.0 por separado. Ver los archivos `third_party/POCKET-TTS-MODEL-NOTICE.txt`, `third_party/PocketTTS-Android-Engine-AGPL-3.0.txt`, `vendor/PocketTTS.cpp/LICENSE` y los avisos de dependencias. La redistribución de una app que incluya el JNI debe respetar AGPL-3.0 y proporcionar el código fuente correspondiente.
-- Phonon CPU runtime es MIT OR Apache-2.0; el artefacto arm64 `libptts_ffi.so` procede sin modificaciones del APK Phonon TTS Community v1.1.0, con enlace y SHA-256 publicado en `third_party/PHONON-THIRD-PARTY-NOTICE.txt`. JNA 5.17.0 tiene licencia Apache-2.0 OR LGPL-2.1-o-posterior con classpath exception. Los avisos/licencias completos se empacan en assets. El checkpoint Phonon 40m español se descarga/importa aparte bajo CC BY-NC 4.0; no está en el APK.
-- El modelo HT-Demucs int8 no se redistribuye con el APK; se descarga desde un repositorio público fijado a una revisión concreta, y se valida con SHA-256. El repositorio Hugging Face indica MIT, pero un documento de despliegue del mismo proyecto menciona CC BY-NC 4.0 para pesos v3/v4. La licencia de los pesos es contradictoria; hasta que el titular la aclare, el modelo debe usarse solo para evaluación personal no comercial. No se incluye el modelo en la APK y el lanzamiento de la app no otorga permiso comercial. Ver `third_party/DEMUCS-MODEL-NOTICE.txt`.
-
-## Versión y requisitos
-
-- Candidata de versión estable solicitada: 2.0; `versionCode` 32. No declarar la compilación finalizada hasta que la build pase sus verificaciones y se configure el servidor público de actualizaciones. La nueva actualización aún debe probarse en el teléfono.
-- Paquete: `com.aplicacionescompany.estudiopro` (se conserva).
-- Android mínimo: 10 / API 29; compile SDK 36 y target SDK 34.
-- ABI incluida: arm64-v8a; no incluye dispositivos Android de 32 bits. La compatibilidad y el rendimiento de Phonon dependen del dispositivo; la compilación ARM64 genérica puede ser más lenta.
-- La APK se compila con Gradle 8.13 y JDK 17 en GitHub Actions y se firma con un certificado de lanzamiento. Verifica el SHA-256 indicado en la entrega.
-- El checkpoint Phonon español y los modelos de Pocket TTS y Demucs no se incluyen en la APK: cada uno se descarga por separado, bajo petición, y tiene sus propios términos. El clip de ejemplo tampoco se incluye; se descarga directamente del proveedor y tiene aviso específico de origen/atribución en `third_party/BLENDER-SAMPLE-VIDEO-NOTICE.txt`.
+El repositorio privado `EstudioProCompany-Phonon-build` se mantiene separado para compilaciones. No incluye credenciales ni claves de firma.
