@@ -1,0 +1,11 @@
+HT-Demucs ONNX weights used by the optional local separation feature
+
+Model repository: https://huggingface.co/HRSadeghi/demucs-onnx
+Pinned revision: 9128f6ee0f1b8e333b5b8d12613aefb3bebc249a
+Model file: htdemucs_int8.onnx (84,108,789 bytes; SHA-256 2b461bd3e80690529ef75ef6bef16dbba727783e81411f7a3460ea06dcb11052)
+The model is not shipped in the APK or source archive. The user explicitly initiates its download from the public Hugging Face repository; the app stores the verified file in its private internal files directory.
+
+The Hugging Face repository card labels the repository MIT, and the HRSadeghi/demucs-onnx LICENSE describes the model architecture and weights as MIT. However, the same project's deployment documentation states that pretrained Demucs v3/v4 checkpoints are CC BY-NC 4.0 (non-commercial). These statements conflict. Until the rights holder provides definitive clarification, use this feature only for personal, non-commercial evaluation. The model is not bundled with the app; do not redistribute the downloaded weights or rely on commercial-use permission. The app release and this notice do not grant rights to use the model commercially.
+
+Demucs model authors: Alexandre Défossez et al.; original project: https://github.com/facebookresearch/demucs
+ONNX exporter/runtime integration code and its MIT license are included separately in third_party/demucs-onnx-java and app/src/main/assets/LICENSE-ONNXRuntime-MIT.txt.

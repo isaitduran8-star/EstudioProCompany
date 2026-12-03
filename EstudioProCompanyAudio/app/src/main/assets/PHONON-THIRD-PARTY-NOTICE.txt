@@ -1,0 +1,7 @@
+Gradium Phonon CPU runtime
+Source project: https://github.com/gradium-ai/xn-ptts
+Android integration source/build: https://github.com/Zwiebelrostbraten/phonon-tts-android (release v1.1.0)
+The arm64-v8a libptts_ffi.so shipped here is extracted unmodified from the signed Phonon TTS Community v1.1.0 APK, whose published SHA-256 is c14b42833d61cc06c288f0274ae0ef10a073ccc1c93d814dc3981be5577eb8bb. Library SHA-256: 882c8e251d48bdd78166318d9b271ea6f55f394e94e289e70c988f48a007264a.
+The community Android integration and Gradium runtime are offered under MIT OR Apache-2.0; retain both full license texts included with this app. Source and release provenance are provided above; the binary is not a Gradium official Android SDK release.
+JNA 5.17.0 Java bridge is distributed under Apache-2.0 OR LGPL-2.1-or-later (Classpath Exception); see JNA-LICENSE.txt. Its arm64 native dispatch library SHA-256: ddfc6c965bbe366615c000ec1f06552ddf0bb2b4f9d921d0bff8c75b3cb2ca4c.
+Phonon 40m Spanish checkpoint weights are separate and CC BY-NC 4.0. They are not bundled in this APK; users must obtain them from the model publisher, accept the gated model terms and import the checkpoint folder. The imported voice file has its own terms and consent requirements.

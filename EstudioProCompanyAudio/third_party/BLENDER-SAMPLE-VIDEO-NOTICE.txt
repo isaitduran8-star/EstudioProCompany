@@ -1,0 +1,9 @@
+Recurso de ejemplo: tráiler de Big Buck Bunny (versión para móvil)
+Autor y titular: (c) copyright 2008, Blender Foundation / www.bigbuckbunny.org
+Fuente: https://download.blender.org/peach/trailer/trailer_iphone.m4v
+Información y atribución solicitada por el autor: https://peach.blender.org/about/
+Licencia: Creative Commons Attribution 3.0 Unported
+Texto: https://creativecommons.org/licenses/by/3.0/legalcode
+La licencia permite compartir y adaptar el recurso, incluso comercialmente, si se da crédito, se enlaza la licencia y se indican los cambios. Las marcas y logotipos quedan excluidos. La inclusión en Estudio Pro Company no implica que Blender Foundation avale la app. La biblioteca está diseñada para practicar con proyectos personales.
+Archivo tal como lo sirve el proveedor: 3,889,885 bytes, 33.023 segundos, H.264/AAC, 480x270; SHA-256: 2e09da35a9093921001a6f0a01fc544ba20a84588c4f9bc9a52b506888478280.
+El video no se incluye en la APK ni se vuelve a alojar: se descarga desde download.blender.org solo a petición de la persona usuaria.

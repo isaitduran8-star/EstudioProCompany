@@ -1,0 +1,9 @@
+Pocket TTS model weights notice
+
+The Spanish FP32 model pack is not bundled in this APK. Estudio Pro Company downloads it on demand from the Pocket TTS Android Engine 0.5.5 release asset:
+https://github.com/The-unknown-Shadowman/PocketTTS-Android-Engine/releases/download/v0.5.5/PocketTTS-spanish-FP32.zip
+
+The upstream pack's MODEL_LICENSE.txt states that the Pocket TTS model weights and converted ONNX derivatives are licensed under Creative Commons Attribution 4.0 International (CC BY 4.0), separately from the software licenses. The model creators are Manu Orsini, Simon Rouard, Gabriel De Marmiesse, Vaclav Volhejn, Neil Zeghidour, and Alexandre Defossez at Kyutai. Upstream model: https://huggingface.co/kyutai/pocket-tts
+License: https://creativecommons.org/licenses/by/4.0/
+
+The pack contains a catalog Spanish voice which Estudio Pro Company does not extract or use; the user supplies the reference audio. The user's recording remains in app-private storage and is processed locally by the native model. Only use voices for which you have explicit permission and retain any required attribution for recordings you redistribute.

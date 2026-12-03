@@ -1,0 +1,8 @@
+{
+  "packageName": "com.aplicacionescompany.estudiopro",
+  "versionCode": 32,
+  "versionName": "2.0",
+  "apkUrl": "https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/EstudioProCompany.apk",
+  "sha256": "<SHA-256 de EstudioProCompany.apk después de compilarla>",
+  "notas": "Biblioteca de video, plantillas originales y actualización con verificación de firma e integridad."
+}

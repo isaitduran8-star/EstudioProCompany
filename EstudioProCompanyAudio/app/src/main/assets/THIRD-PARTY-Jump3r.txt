@@ -1,0 +1,4 @@
+Jump3r 1.0.5 is an MP3 encoder used by Estudio Pro Company.
+Maven coordinates: de.sciss:jump3r:1.0.5
+Project license: GNU Lesser General Public License, version 2.1 or (at your option) any later version (LGPL-2.1-or-later).
+The unmodified binary JAR, source JAR, and POM are included in the project package under app/libs and third_party. The library is provided without warranty. See LGPL-2.1-Jump3r.txt for the complete license.
