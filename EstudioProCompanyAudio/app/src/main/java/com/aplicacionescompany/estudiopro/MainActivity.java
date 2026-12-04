@@ -7317,7 +7317,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static final int PEDIDO_DEMUCS_AUDIO=64;
+    // Mantener este código único: PEDIDO_VIDEO_BACKUP_IMPORTAR usa 64.
+    private static final int PEDIDO_DEMUCS_AUDIO=75;
     private void demucsInicio(){
         nuevaPantalla("Separar voz e instrumental",this::volverAlMenuFunciones);
         texto("Demucs separa un audio en voz, batería, bajo y otros instrumentos; la app guarda la voz y el instrumental combinado. El procesamiento ocurre en el teléfono: la canción elegida no se envía a un servidor.");
