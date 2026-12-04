@@ -54,12 +54,15 @@ import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.VideoView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.text.DateFormat;
@@ -137,9 +140,28 @@ public class MainActivity extends Activity {
 
     // Vista previa
     private AudioTrack pista;
+    private Button pistaControl;
+    private String pistaTextoBase;
+    private boolean pistaTermino;
+    private TextView pistaEstado;
+    private String pistaTextoActivo;
+    private String pistaTextoPausa;
+    private String pistaTextoTerminado;
     private android.media.MediaPlayer reproductorArchivo;
+    private Uri reproductorUri;
+    private Button reproductorBoton;
+    private String reproductorTextoBase;
+    private TextView reproductorEstado;
+    private SeekBar reproductorBarra;
+    private boolean reproductorPreparado;
+    private boolean reproductorTermino;
+    private boolean reproductorBuscando;
     private final Handler handlerReproductor = new Handler(Looper.getMainLooper());
     private Runnable tareaReproductor;
+    private VideoView videoVista;
+    private Button videoVistaBoton;
+    private String videoVistaTextoBase;
+    private TextView videoVistaEstado;
 
     // Selección de archivos
     private int pedidoActual = 0;
@@ -168,6 +190,8 @@ public class MainActivity extends Activity {
     private final ArrayList<Video.Imagen> vdImagenes = new ArrayList<>();
     private int vdFormato = 0;
     private int vdEncuadre = 1;
+    private int vdCropX = 0;
+    private int vdCropY = 0;
     private boolean vdPersonal = false;
     private String vdNombreSalida = "Video con audio";
     private Uri ultimaMezclaUri;
@@ -340,6 +364,9 @@ public class MainActivity extends Activity {
     private int plusFormato;
     private String ttsExportJson;
     private File apBackupTemporal;
+    private static final int PEDIDO_VIDEO_BACKUP_EXPORTAR = 63;
+    private static final int PEDIDO_VIDEO_BACKUP_IMPORTAR = 64;
+    private File vdBackupTemporal;
     private int plusCalidadMp3 = 1;
     private int apCalidadMp3 = 1;
     private File apCarpeta;
@@ -926,6 +953,23 @@ public class MainActivity extends Activity {
             if (resultado == RESULT_OK && datos != null && datos.getData() != null) apRestaurarRespaldo(datos.getData());
             return;
         }
+        if (pedido == PEDIDO_VIDEO_BACKUP_EXPORTAR) {
+            File zip = vdBackupTemporal; vdBackupTemporal = null;
+            if (resultado == RESULT_OK && datos != null && datos.getData() != null && zip != null) {
+                try (InputStream in = new FileInputStream(zip); java.io.OutputStream out = getContentResolver().openOutputStream(datos.getData())) {
+                    if (out == null) throw new IOException("No pude escribir el respaldo en Archivos.");
+                    byte[] b = new byte[65536]; int n;
+                    while ((n = in.read(b)) != -1) out.write(b, 0, n);
+                    aviso("Respaldo completo del proyecto de video guardado.");
+                } catch (Exception e) { aviso("No pude guardar el respaldo. " + textoError(e)); }
+            }
+            if (zip != null) zip.delete();
+            return;
+        }
+        if (pedido == PEDIDO_VIDEO_BACKUP_IMPORTAR) {
+            if (resultado == RESULT_OK && datos != null && datos.getData() != null) vdRestaurarRespaldo(datos.getData());
+            return;
+        }
         if (pedido == PEDIDO_DICTADO) {
             Consumer<String> oir = alDictar;
             alDictar = null;
@@ -1134,61 +1178,82 @@ public class MainActivity extends Activity {
 
     // ---------- Vista previa ----------
 
+    private Button botonUltimoToque() {
+        if (ultimoToquePantalla != pantallaId || ultimoToque < 0 || ultimoToque >= contenido.getChildCount()) return null;
+        View v = contenido.getChildAt(ultimoToque);
+        return v instanceof Button ? (Button) v : null;
+    }
+
     private void detenerVista() {
         if (tareaReproductor != null) handlerReproductor.removeCallbacks(tareaReproductor);
         tareaReproductor = null;
+        if (reproductorBoton != null && reproductorTextoBase != null) reproductorBoton.setText(reproductorTextoBase);
+        if (reproductorEstado != null && reproductorEstado.getParent() instanceof ViewGroup) ((ViewGroup) reproductorEstado.getParent()).removeView(reproductorEstado);
+        if (reproductorBarra != null && reproductorBarra.getParent() instanceof ViewGroup) ((ViewGroup) reproductorBarra.getParent()).removeView(reproductorBarra);
+        if (videoVistaBoton != null && videoVistaTextoBase != null) videoVistaBoton.setText(videoVistaTextoBase);
+        if (pistaControl != null && pistaTextoBase != null) pistaControl.setText(pistaTextoBase);
         if (reproductorArchivo != null) {
             try { reproductorArchivo.stop(); } catch (Exception ignored) { }
             try { reproductorArchivo.release(); } catch (Exception ignored) { }
             reproductorArchivo = null;
         }
+        reproductorUri = null; reproductorBoton = null; reproductorTextoBase = null;
+        reproductorEstado = null; reproductorBarra = null; reproductorPreparado = false;
+        reproductorTermino = false; reproductorBuscando = false;
+        if (videoVista != null) {
+            try { videoVista.stopPlayback(); } catch (Exception ignored) { }
+            videoVista = null;
+        }
+        videoVistaBoton = null; videoVistaTextoBase = null; videoVistaEstado = null;
         if (pista != null) {
-            try {
-                pista.stop();
-            } catch (Exception ignorada) {
-                // nada
-            }
-            try {
-                pista.release();
-            } catch (Exception ignorada) {
-                // nada
-            }
+            try { pista.stop(); } catch (Exception ignorada) { }
+            try { pista.release(); } catch (Exception ignorada) { }
             pista = null;
         }
+        pistaControl = null; pistaTextoBase = null; pistaTermino = false;
+        pistaEstado = null; pistaTextoActivo = null; pistaTextoPausa = null; pistaTextoTerminado = null;
     }
 
     private void reproducir(short[] datos, final Runnable alTerminar) {
-        detenerVista();
-        if (datos.length < 2) {
-            alTerminar.run();
+        Button button = botonUltimoToque();
+        if (pista != null && button != null && pistaControl == button && !pistaTermino) {
+            if (pista.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
+                pista.pause();
+                button.setText(pistaTextoBase == null ? "Reproducir" : pistaTextoBase);
+                if (pistaEstado != null) pistaEstado.setText(pistaTextoPausa == null ? "Vista previa en pausa." : pistaTextoPausa);
+            } else {
+                pista.play();
+                button.setText("Pausar");
+                if (pistaEstado != null && pistaTextoActivo != null) pistaEstado.setText(pistaTextoActivo);
+            }
             return;
         }
+        if (pista != null && pistaTermino && button != null && pistaControl == button) detenerVista();
+        else if (pista != null || reproductorArchivo != null || videoVista != null) detenerVista();
+        if (datos.length < 2) { alTerminar.run(); return; }
         final int marcos = datos.length / 2;
         final AudioTrack t = new AudioTrack.Builder()
-                .setAudioAttributes(new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                .setAudioFormat(new AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(Audio.HZ)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
-                .setBufferSizeInBytes(datos.length * 2)
-                .setTransferMode(AudioTrack.MODE_STATIC)
-                .build();
+                .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(Audio.HZ).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
+                .setBufferSizeInBytes(datos.length * 2).setTransferMode(AudioTrack.MODE_STATIC).build();
         t.write(datos, 0, datos.length);
         t.setNotificationMarkerPosition(Math.max(1, marcos - 1));
+        pista = t; pistaControl = button;
+        pistaTextoBase = button == null ? null : button.getText().toString();
+        pistaTermino = false;
         t.setPlaybackPositionUpdateListener(new AudioTrack.OnPlaybackPositionUpdateListener() {
-            @Override
-            public void onMarkerReached(AudioTrack a) {
-                if (pista == t) alTerminar.run();
+            @Override public void onMarkerReached(AudioTrack a) {
+                if (pista != t) return;
+                pistaTermino = true;
+                if (pistaControl != null && pistaTextoBase != null) pistaControl.setText(pistaTextoBase);
+                if (pistaEstado != null && pistaTextoTerminado != null) pistaEstado.setText(pistaTextoTerminado);
+                alTerminar.run();
             }
-
-            @Override
-            public void onPeriodicNotification(AudioTrack a) {
-                // no hace falta
-            }
+            @Override public void onPeriodicNotification(AudioTrack a) { }
         });
-        pista = t;
+        if (button != null) button.setText("Pausar");
         t.play();
     }
 
@@ -1766,20 +1831,92 @@ public class MainActivity extends Activity {
 
     private void reproducirArchivoEnApp(Uri uri,String mime){reproducirArchivoEnApp(uri,mime,this::volverAlMenuFunciones);}
     private void reproducirArchivoEnApp(Uri uri,String mime,Runnable back){
-        detenerVista();nuevaPantalla("Reproductor de audio",back);
-        TextView estado=texto("Preparando el audio dentro de Estudio Pro Company…");estado.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        SeekBar barra=new SeekBar(this);barra.setMax(1000);barra.setContentDescription("Posición de reproducción del audio");contenido.addView(barra,new LinearLayout.LayoutParams(-1,-2));
-        final Button[] play={null};final boolean[] moviendo={false},preparado={false};final Handler h=handlerReproductor;
-        MediaPlayer mp=new MediaPlayer();reproductorArchivo=mp;
-        boton("Rebobinar 10 segundos",()->{if(reproductorArchivo==mp&&preparado[0])mp.seekTo(Math.max(0,mp.getCurrentPosition()-10000));});
-        play[0]=boton("Reproducir",()->{if(reproductorArchivo!=mp||!preparado[0])return;if(mp.isPlaying()){mp.pause();play[0].setText("Continuar reproducción");estado.setText("En pausa.");}else{mp.start();play[0].setText("Pausar");estado.setText("Reproduciendo dentro de la aplicación.");}});
-        boton("Avanzar 10 segundos",()->{if(reproductorArchivo==mp&&preparado[0])mp.seekTo(Math.min(mp.getDuration(),mp.getCurrentPosition()+10000));});
-        barra.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){@Override public void onProgressChanged(SeekBar s,int progress,boolean from){if(from&&reproductorArchivo==mp&&preparado[0]&&moviendo[0])mp.seekTo(mp.getDuration()*progress/1000);}@Override public void onStartTrackingTouch(SeekBar s){moviendo[0]=true;}@Override public void onStopTrackingTouch(SeekBar s){moviendo[0]=false;}});
-        boton("Detener audio",()->{if(reproductorArchivo==mp&&preparado[0]){mp.pause();mp.seekTo(0);play[0].setText("Reproducir");estado.setText("Audio detenido.");}});
-        boton("Volver",back);
-        tareaReproductor=new Runnable(){@Override public void run(){if(reproductorArchivo!=mp||!preparado[0])return;int dur=mp.getDuration(),pos=mp.getCurrentPosition();if(!moviendo[0]&&dur>0)barra.setProgress((int)(pos*1000L/dur));h.postDelayed(this,500);}};
-        try{mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());mp.setDataSource(this,uri);mp.setOnPreparedListener(player->{if(reproductorArchivo!=mp)return;preparado[0]=true;barra.setMax(1000);play[0].setEnabled(true);estado.setText("Listo. Toca Reproducir para escuchar el audio aquí.");h.post(tareaReproductor);});mp.setOnCompletionListener(player->{if(reproductorArchivo==mp){play[0].setText("Reproducir");estado.setText("Terminó el audio.");barra.setProgress(1000);}});mp.setOnErrorListener((player,what,extra)->{if(reproductorArchivo==mp)estado.setText("No se pudo reproducir este formato dentro de la app. Prueba con WAV o M4A.");return true;});play[0].setEnabled(false);mp.prepareAsync();}
-        catch(Exception e){estado.setText("No pude abrir el archivo de audio dentro de la app.");play[0].setEnabled(false);}
+        Button button = botonUltimoToque();
+        if (button == null) {
+            final Uri source = uri;
+            final String type = mime;
+            button = boton("Reproducir aquí", () -> reproducirArchivoEnApp(source, type, back));
+        }
+        reproducirArchivoInline(uri, mime, button);
+    }
+
+    private void reproducirArchivoInline(Uri uri, String mime, Button button) {
+        if (reproductorArchivo != null && reproductorBoton == button && uri.equals(reproductorUri)
+                && reproductorPreparado) {
+            if (reproductorArchivo.isPlaying()) {
+                reproductorArchivo.pause();
+                button.setText(reproductorTextoBase == null ? "Reproducir aquí" : reproductorTextoBase);
+                if (reproductorEstado != null) reproductorEstado.setText("Reproducción en pausa.");
+            } else {
+                if (reproductorTermino) { reproductorArchivo.seekTo(0); reproductorTermino = false; }
+                reproductorArchivo.start(); button.setText("Pausar");
+                if (reproductorEstado != null) reproductorEstado.setText("Reproduciendo aquí, dentro de Estudio Pro Company.");
+            }
+            return;
+        }
+        if (reproductorArchivo != null || pista != null || videoVista != null) detenerVista();
+        final MediaPlayer mp = new MediaPlayer();
+        final Button play = button;
+        final boolean[] seeking = {false};
+        TextView status = new TextView(this);
+        status.setText("Preparando el audio dentro de Estudio Pro Company…");
+        status.setTextSize(16); status.setPadding(dp(8), dp(6), dp(8), dp(4));
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        SeekBar seek = new SeekBar(this);
+        seek.setMax(1000); seek.setContentDescription("Posición del audio que se reproduce en esta pantalla");
+        int index = contenido.indexOfChild(button);
+        if (index < 0) index = contenido.getChildCount() - 1;
+        contenido.addView(status, Math.min(index + 1, contenido.getChildCount()), new LinearLayout.LayoutParams(-1, -2));
+        contenido.addView(seek, Math.min(index + 2, contenido.getChildCount()), new LinearLayout.LayoutParams(-1, -2));
+        reproductorArchivo = mp; reproductorUri = uri; reproductorBoton = button;
+        reproductorTextoBase = button.getText().toString(); reproductorEstado = status; reproductorBarra = seek;
+        reproductorPreparado = false; reproductorTermino = false; reproductorBuscando = false;
+        button.setEnabled(false); button.setText("Preparando audio…");
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int value, boolean fromUser) {
+                if (fromUser && reproductorArchivo == mp && reproductorPreparado && seeking[0]) {
+                    mp.seekTo((int) (mp.getDuration() * (long) value / 1000L));
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) { seeking[0] = true; reproductorBuscando = true; }
+            @Override public void onStopTrackingTouch(SeekBar s) { seeking[0] = false; reproductorBuscando = false; }
+        });
+        tareaReproductor = new Runnable() {
+            @Override public void run() {
+                if (reproductorArchivo != mp || !reproductorPreparado) return;
+                int duration = mp.getDuration();
+                if (!reproductorBuscando && duration > 0) seek.setProgress((int) (mp.getCurrentPosition() * 1000L / duration));
+                handlerReproductor.postDelayed(this, 400);
+            }
+        };
+        try {
+            mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+            mp.setDataSource(this, uri);
+            mp.setOnPreparedListener(player -> {
+                if (reproductorArchivo != mp) return;
+                reproductorPreparado = true; button.setEnabled(true); seek.setMax(1000);
+                status.setText("Reproduciendo aquí, dentro de Estudio Pro Company.");
+                button.setText("Pausar"); mp.start(); handlerReproductor.post(tareaReproductor);
+            });
+            mp.setOnCompletionListener(player -> {
+                if (reproductorArchivo != mp) return;
+                reproductorTermino = true; button.setText(reproductorTextoBase == null ? "Reproducir aquí" : reproductorTextoBase);
+                status.setText("Terminó la reproducción. Toca Reproducir para volver a escuchar.");
+                seek.setProgress(1000);
+            });
+            mp.setOnErrorListener((player, what, extra) -> {
+                if (reproductorArchivo == mp) {
+                    status.setText("No pude reproducir este formato dentro de la app. Prueba con WAV o M4A.");
+                    button.setEnabled(true); button.setText(reproductorTextoBase == null ? "Reproducir aquí" : reproductorTextoBase);
+                }
+                return true;
+            });
+            mp.prepareAsync();
+        } catch (Exception e) {
+            status.setText("No pude abrir este audio dentro de la app. " + textoError(e));
+            button.setEnabled(true); button.setText(reproductorTextoBase == null ? "Reproducir aquí" : reproductorTextoBase);
+        }
     }
 
     private void abrirArchivo(Uri u, String mime) {
@@ -2607,6 +2744,20 @@ public class MainActivity extends Activity {
         ciclo("Tamaño del video", Video.NOMBRES_FORMATO, () -> vdFormato, v -> vdFormato = v);
         ciclo("Encuadre de las imágenes", Video.NOMBRES_ENCUADRE, () -> vdEncuadre,
                 v -> vdEncuadre = v);
+        texto("Cuando eliges ‘Rellenar todo el cuadro’, puedes desplazar el recorte para decidir qué zona de la imagen se conserva. Usa valores de -100 a 100: horizontal negativo prioriza la izquierda, positivo la derecha; vertical negativo arriba y positivo abajo. Cero mantiene el centro. En fondo borroso o barras negras se ignora este ajuste.");
+        EditText cropX = campoNombre("Recorte horizontal (-100 izquierda, 0 centro, 100 derecha)", Integer.toString(vdCropX));
+        EditText cropY = campoNombre("Recorte vertical (-100 arriba, 0 centro, 100 abajo)", Integer.toString(vdCropY));
+        cropX.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
+        cropY.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED);
+        boton("Aplicar posición del recorte", () -> {
+            try {
+                int x = Integer.parseInt(cropX.getText().toString().trim());
+                int y = Integer.parseInt(cropY.getText().toString().trim());
+                if (x < -100 || x > 100 || y < -100 || y > 100) throw new NumberFormatException();
+                vdCropX = x; vdCropY = y;
+                aviso("Posición del recorte aplicada.");
+            } catch (Exception e) { aviso("Escribe dos números enteros entre -100 y 100."); }
+        });
         texto("Si tu teléfono se pone lento, se calienta o la aplicación se cierra al crear el "
                 + "video, usa un modo ligero: baja el tamaño del video y los cuadros por "
                 + "segundo de los movimientos, así se crea más rápido y gasta menos memoria, a "
@@ -2779,6 +2930,7 @@ public class MainActivity extends Activity {
         final double[] dur = vdDuraciones();
         final int formato = vdFormato;
         final int encuadre = vdEncuadre;
+        final int cropX = vdCropX, cropY = vdCropY;
         final int flash = vdFlash;
         final int transVis = vdTransVis;
         final int transVisDur = vdTransVisDur;
@@ -2811,7 +2963,7 @@ public class MainActivity extends Activity {
                             origen = conSonido;
                         }
                         Audio.pcmAM4a(origen, m4a, escalar(p, trans ? 4 : 0, 8), c);
-                        Video.crear(this, imagenes, dur, m4a, total, formato, encuadre, flash,
+                        Video.crear(this, imagenes, dur, m4a, total, formato, encuadre, cropX, cropY, flash,
                                 transVis, transVisDur, ligero, filtro, vineta, fin, solo,
                                 escalar(p, 8, 98), c);
                         resultado[0] = Audio.guardar(this, fin, nombre, "video/mp4", true);
@@ -7559,7 +7711,7 @@ public class MainActivity extends Activity {
 
     private void videosEjemploLicencia() {
         new AlertDialog.Builder(this).setTitle("Origen y condiciones del clip")
-                .setMessage("Tráiler de Big Buck Bunny. Licencia Creative Commons Atribución 3.0 (CC BY 3.0). Se permite compartir y adaptar, incluso comercialmente; debes dar crédito, enlazar la licencia e indicar cualquier cambio. Crédito indicado por el autor para fragmentos: (c) copyright 2008, Blender Foundation / www.bigbuckbunny.org. Logotipos y marcas quedan excluidos. Estudio Pro lo ofrece como material de práctica personal, sin insinuar respaldo de Blender Foundation.")
+                .setMessage("El tráiler y la película completa de Big Buck Bunny se publican bajo Creative Commons Atribución 3.0 (CC BY 3.0). Se permite compartir y adaptar, incluso comercialmente; debes dar crédito, enlazar la licencia e indicar cualquier cambio. Crédito indicado por el autor: (c) copyright 2008, Blender Foundation / www.bigbuckbunny.org. Logotipos y marcas quedan excluidos. Estudio Pro los ofrece como recursos de práctica sin insinuar respaldo de Blender Foundation.")
                 .setNegativeButton("Volver", (d,w) -> videosEjemploCatalogo())
                 .setPositiveButton("Abrir información de Blender", (d,w) -> abrir(BibliotecaVideosEjemplo.DETALLE_URL))
                 .setNeutralButton("Licencia CC BY 3.0", (d,w) -> abrir(BibliotecaVideosEjemplo.GUIA_URL)).show();
@@ -7580,37 +7732,144 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void videosEjemploAgregarVista(Uri uri, String etiqueta, String descripcion) {
+        VideoView view = new VideoView(this);
+        view.setContentDescription(descripcion);
+        view.setBackgroundColor(Color.BLACK);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(230));
+        lp.topMargin = dp(4); lp.bottomMargin = dp(4);
+        contenido.addView(view, lp);
+        TextView estado = texto("La vista previa se reproducirá aquí, dentro de Estudio Pro Company.");
+        estado.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        final Button[] control = new Button[1];
+        control[0] = boton(etiqueta, () -> videosEjemploAlternarVista(view, uri, control[0], estado));
+    }
+
+    private void videosEjemploAlternarVista(VideoView view, Uri uri, Button button, TextView estado) {
+        if (videoVista == view && videoVistaBoton == button && view.isPlaying()) {
+            view.pause(); button.setText(videoVistaTextoBase == null ? "Reproducir aquí" : videoVistaTextoBase);
+            estado.setText("Vista previa en pausa.");
+            return;
+        }
+        if (videoVista == view && videoVistaBoton == button) {
+            if (view.getDuration() > 0) {
+                if (view.getCurrentPosition() >= view.getDuration()) view.seekTo(0);
+                view.start(); button.setText("Pausar vista previa"); estado.setText("Reproduciendo la vista previa aquí.");
+                return;
+            }
+        }
+        if (videoVista != null || reproductorArchivo != null || pista != null) detenerVista();
+        videoVista = view; videoVistaBoton = button; videoVistaTextoBase = button.getText().toString(); videoVistaEstado = estado;
+        button.setEnabled(false); button.setText("Cargando vista previa…"); estado.setText("Conectando con la fuente del video…");
+        view.setOnPreparedListener(player -> {
+            if (videoVista != view) return;
+            player.setOnCompletionListener(mp -> {
+                if (videoVista == view) {
+                    button.setText(videoVistaTextoBase == null ? "Reproducir aquí" : videoVistaTextoBase);
+                    estado.setText("Terminó la vista previa. Toca Reproducir para verla otra vez.");
+                }
+            });
+            button.setEnabled(true); button.setText("Pausar vista previa");
+            estado.setText("Reproduciendo la vista previa aquí."); view.start();
+        });
+        view.setOnErrorListener((player, what, extra) -> {
+            if (videoVista == view) {
+                button.setEnabled(true); button.setText(videoVistaTextoBase == null ? "Reproducir aquí" : videoVistaTextoBase);
+                estado.setText("No pude reproducir este video aquí. Comprueba tu conexión o descarga el recurso para verlo desde la app.");
+            }
+            return true;
+        });
+        try { view.setVideoURI(uri); }
+        catch (Exception e) {
+            button.setEnabled(true); button.setText(videoVistaTextoBase == null ? "Reproducir aquí" : videoVistaTextoBase);
+            estado.setText("No pude abrir la vista previa. " + textoError(e));
+        }
+    }
+
+    private Uri videosEjemploUriCompletoGuardado() {
+        String value = prefs.getString("video_ejemplo_blender_completo_uri", "");
+        if (value == null || value.trim().isEmpty()) return null;
+        try {
+            Uri uri = Uri.parse(value);
+            try (android.os.ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(uri, "r")) {
+                if (fd == null) throw new IOException("Archivo no disponible");
+            }
+            return uri;
+        } catch (Exception e) {
+            prefs.edit().remove("video_ejemplo_blender_completo_uri").apply();
+            return null;
+        }
+    }
+
     private void videosEjemploCatalogo() {
         nuevaPantalla("Biblioteca de videos de ejemplo", this::volverAlMenuFunciones);
-        texto("Videos breves para conocer las herramientas y practicar en proyectos personales. El clip se descarga solo cuando lo eliges, directo de la fuente indicada; no está integrado en la APK.");
+        texto("Videos con licencias claras para practicar en tus proyectos. Las vistas previas se reproducen aquí mismo; no abren otro reproductor. Los archivos se descargan solo cuando tú lo eliges y no vienen dentro de la APK.");
         encabezado(BibliotecaVideosEjemplo.TITULO);
-        texto("Duración: 33 segundos. Tamaño: aproximadamente 3,9 MB. Formato: M4V/H.264, 480 × 270. Crédito: " + BibliotecaVideosEjemplo.AUTOR + ". Fuente: Blender Foundation.");
-        texto("Uso previsto en esta biblioteca: práctica personal. Licencia CC BY 3.0: permite compartir y adaptar, también con fines comerciales; conserva el crédito, enlaza la licencia e indica los cambios. No se incluyen permisos sobre marcas o logotipos.");
+        texto("Tráiler de 33 segundos, 3,9 MB, M4V/H.264, 480 × 270. Crédito: " + BibliotecaVideosEjemplo.AUTOR + ". Fuente: Blender Foundation.");
+        texto("Licencia CC BY 3.0: permite compartir y adaptar, incluso comercialmente, conservando el crédito, el enlace a la licencia y la indicación de cambios. No incluye permisos de marcas o logotipos.");
         boton("Ver ficha y condiciones del clip", () -> abrir(BibliotecaVideosEjemplo.DETALLE_URL));
         boton("Leer licencia Creative Commons BY 3.0", () -> abrir(BibliotecaVideosEjemplo.GUIA_URL));
-        boton("Ver vista previa del tráiler en reproductor externo", () -> abrirArchivo(Uri.parse(BibliotecaVideosEjemplo.VIDEO_URL), "video/mp4"));
-        Uri saved = videosEjemploUriGuardado();
-        if (saved != null) {
-            texto("Estado: este video ya se descargó y se guardó en Películas/Estudio Pro Company. Puedes seleccionarlo desde las herramientas que importan videos.");
-            boton("Abrir el video descargado", () -> abrirArchivo(saved, "video/mp4"));
-            boton("Eliminar el video descargado", () -> new AlertDialog.Builder(this)
-                    .setTitle("Eliminar video de ejemplo")
-                    .setMessage("Se eliminará la copia local guardada en Películas/Estudio Pro Company. No afecta el archivo original del proveedor.")
-                    .setNegativeButton("Cancelar", null)
-                    .setPositiveButton("Eliminar", (d,w) -> {
-                        try {
-                            int deleted = getContentResolver().delete(saved, null, null);
-                            if (deleted != 1) throw new IOException("No se pudo borrar el archivo.");
-                            prefs.edit().remove("video_ejemplo_blender_uri").apply();
-                            videosEjemploCatalogo();
-                        } catch (Exception e) {
-                            mostrarError("No se pudo eliminar el video. " + textoError(e), this::videosEjemploCatalogo);
-                        }
-                    }).show());
-        } else {
-            boton("Descargar video de ejemplo (3,9 MB)", this::videosEjemploConfirmarDescarga);
-        }
+        videosEjemploAgregarVista(Uri.parse(BibliotecaVideosEjemplo.VIDEO_URL), "Reproducir vista previa aquí", "Vista previa del tráiler de Big Buck Bunny.");
+        Uri trailer = videosEjemploUriGuardado();
+        if (trailer != null) {
+            texto("El tráiler ya está guardado en Películas/Estudio Pro Company y se puede seleccionar en las herramientas de video.");
+            boton("Eliminar el tráiler descargado", () -> videosEjemploEliminar(trailer, "video_ejemplo_blender_uri"));
+        } else boton("Descargar el tráiler (3,9 MB)", this::videosEjemploConfirmarDescarga);
+
+        encabezado(BibliotecaVideosEjemplo.PELICULA_TITULO);
+        texto("Película completa de unos 9 minutos 56 segundos, H.264/AAC, 320 × 180. Descarga aproximada: 64,7 MB. Es una versión de baja resolución pensada para probar edición en el teléfono. Fuente: Blender Foundation.");
+        texto("Misma licencia CC BY 3.0 y crédito: " + BibliotecaVideosEjemplo.AUTOR + ". Al compartir una adaptación, enlaza la licencia e indica los cambios. Marcas y logotipos no están incluidos.");
+        Uri full = videosEjemploUriCompletoGuardado();
+        if (full != null) {
+            texto("La película completa ya está guardada en Películas/Estudio Pro Company.");
+            videosEjemploAgregarVista(full, "Reproducir la película aquí", "Película completa Big Buck Bunny, reproducida dentro de Estudio Pro Company.");
+            boton("Eliminar la película descargada", () -> videosEjemploEliminar(full, "video_ejemplo_blender_completo_uri"));
+        } else boton("Descargar película completa (64,7 MB)", this::videosEjemploConfirmarDescargaCompleta);
         boton("Volver", this::volverAlMenuFunciones);
+    }
+
+    private void videosEjemploEliminar(Uri uri, String preferenceKey) {
+        new AlertDialog.Builder(this).setTitle("Eliminar video descargado")
+                .setMessage("Se borrará la copia guardada en Películas/Estudio Pro Company. El archivo original del proveedor no se afecta.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Eliminar", (d, w) -> {
+                    detenerVista();
+                    try {
+                        int deleted = getContentResolver().delete(uri, null, null);
+                        if (deleted != 1) throw new IOException("No se pudo borrar el archivo.");
+                        prefs.edit().remove(preferenceKey).apply(); videosEjemploCatalogo();
+                    } catch (Exception e) { mostrarError("No se pudo eliminar el video. " + textoError(e), this::videosEjemploCatalogo); }
+                }).show();
+    }
+
+    private void videosEjemploConfirmarDescargaCompleta() {
+        new AlertDialog.Builder(this).setTitle("Descargar la película de práctica")
+                .setMessage("Descargaré desde Blender Foundation la película completa Big Buck Bunny en H.264/AAC y 320 × 180. El archivo final ocupa 64,7 MB; el ZIP temporal y la extracción requieren alrededor de 130 MB adicionales mientras se descarga y valida. La licencia CC BY 3.0 permite compartir y adaptar, incluso comercialmente, con crédito, enlace a la licencia e indicación de cambios. Crédito: " + BibliotecaVideosEjemplo.AUTOR + ". La marca y los logotipos no se incluyen. Se guardará en Películas/Estudio Pro Company.")
+                .setNegativeButton("Cancelar", null)
+                .setNeutralButton("Ver detalles de licencia", (d, w) -> videosEjemploLicencia())
+                .setPositiveButton("Descargar", (d, w) -> videosEjemploDescargarCompleto()).show();
+    }
+
+    private void videosEjemploDescargarCompleto() {
+        File temp = cache("video_ejemplo_blender_full.mp4.part");
+        Uri[] saved = {null};
+        trabajar("Descargando película de ejemplo", "Se comprobarán la descarga y el archivo extraído antes de guardarlo. Puedes cancelar; el archivo incompleto se elimina.",
+                (p, c) -> {
+                    temp.delete();
+                    try {
+                        BibliotecaVideosEjemplo.descargarCompleto(this, temp, p, c);
+                        if (c.si()) throw new Audio.Cancelacion();
+                        saved[0] = Audio.guardar(this, temp, "Blender Foundation - Big Buck Bunny 320x180.mp4", "video/mp4", true);
+                    } finally { temp.delete(); }
+                },
+                () -> {
+                    prefs.edit().putString("video_ejemplo_blender_completo_uri", saved[0].toString()).apply();
+                    nuevaPantalla("Película de ejemplo descargada", this::videosEjemploCatalogo);
+                    texto("La película quedó guardada en Películas/Estudio Pro Company. Puedes reproducirla aquí mismo desde la biblioteca o elegirla en las herramientas de video. Conserva el crédito y las condiciones CC BY 3.0 al compartir adaptaciones.");
+                    videosEjemploAgregarVista(saved[0], "Reproducir la película aquí", "Película completa de Big Buck Bunny dentro de Estudio Pro Company.");
+                    boton("Volver a la biblioteca", this::videosEjemploCatalogo);
+                },
+                () -> { temp.delete(); videosEjemploCatalogo(); });
     }
 
     private void videosEjemploConfirmarDescarga() {
@@ -7637,7 +7896,7 @@ public class MainActivity extends Activity {
                     prefs.edit().putString("video_ejemplo_blender_uri", saved[0].toString()).apply();
                     nuevaPantalla("Video de ejemplo descargado", this::videosEjemploCatalogo);
                     texto("Se guardó el video en Películas/Estudio Pro Company. Puedes elegirlo desde Unir videos, Extraer un tramo o Añadir un audio a un video. Conserva el crédito Blender Foundation, el enlace a la licencia CC BY 3.0 e indica las modificaciones al compartir un proyecto que lo use.");
-                    boton("Abrir video", () -> abrirArchivo(saved[0], "video/mp4"));
+                    videosEjemploAgregarVista(saved[0], "Reproducir tráiler aquí", "Tráiler de Big Buck Bunny dentro de Estudio Pro Company.");
                     boton("Volver a la biblioteca", this::videosEjemploCatalogo);
                 },
                 () -> { tmp.delete(); videosEjemploCatalogo(); });
@@ -7663,7 +7922,55 @@ public class MainActivity extends Activity {
                         () -> mostrarProyecto(it.nombre));
             }
         }
+        boton("Importar respaldo de proyecto de video", this::vdImportarRespaldo);
         boton("Volver al menú", this::volverAlMenuFunciones);
+    }
+
+    private void vdExportarRespaldo(final String projectName) {
+        final File zip = cache("respaldo_video_" + System.currentTimeMillis() + ".estudiopro.zip");
+        trabajar("Creando respaldo del proyecto de video",
+                "Voy a guardar el proyecto junto con sus imágenes y audio. El ZIP puede ocupar bastante espacio; no cierres la aplicación mientras se prepara.",
+                (p, c) -> RespaldoProyectoVideo.crear(this, projectName, zip, p, c),
+                () -> {
+                    vdBackupTemporal = zip;
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("application/zip");
+                    i.putExtra(Intent.EXTRA_TITLE, nombreArchivo(projectName, "Proyecto de video") + ".estudiopro.zip");
+                    try { startActivityForResult(i, PEDIDO_VIDEO_BACKUP_EXPORTAR); }
+                    catch (Exception e) { zip.delete(); vdBackupTemporal = null; aviso("No encontré una carpeta donde guardar el respaldo."); }
+                },
+                () -> { zip.delete(); mostrarProyecto(projectName); });
+    }
+
+    private void vdImportarRespaldo() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("application/zip");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivityForResult(i, PEDIDO_VIDEO_BACKUP_IMPORTAR); }
+        catch (Exception e) { aviso("No encontré un selector de archivos para abrir el respaldo."); }
+    }
+
+    private void vdRestaurarRespaldo(Uri source) {
+        final RespaldoProyectoVideo.Restored[] restored = {null};
+        trabajar("Restaurando proyecto de video",
+                "Estoy verificando el ZIP y recuperando el proyecto, las imágenes y el audio.",
+                (p, c) -> restored[0] = RespaldoProyectoVideo.restaurar(this, source, p, c),
+                () -> {
+                    try {
+                        String base = Proyectos.limpio(restored[0].originalName + " (restaurado)");
+                        if (base.isEmpty() || AUTOGUARDADO.equalsIgnoreCase(base)) base = "Proyecto de video restaurado";
+                        String name = base; int n = 2;
+                        while (Proyectos.existe(this, name)) name = Proyectos.limpio(base + " " + n++);
+                        RespaldoProyectoVideo.vincularMedios(this, restored[0], name);
+                        Proyectos.guardar(this, name, restored[0].project);
+                        aviso("Proyecto restaurado como «" + name + "». Incluye una copia de sus medios.");
+                        mostrarProyecto(name);
+                    } catch (Exception e) {
+                        RespaldoProyectoVideo.borrarMedios(restored[0]);
+                        mostrarError("No pude guardar el proyecto restaurado. " + textoError(e), this::mostrarProyectos);
+                    }
+                },
+                () -> { RespaldoProyectoVideo.borrarMedios(restored[0]); mostrarProyectos(); });
     }
 
     private void mostrarProyecto(final String nombre) {
@@ -7678,6 +7985,8 @@ public class MainActivity extends Activity {
                 + "destello, el texto de cada imagen con su fuente y sus colores, el formato y las "
                 + "descripciones.");
         boton("Abrir este proyecto", () -> abrirProyecto(nombre));
+        boton("Crear respaldo completo de este proyecto", () -> vdExportarRespaldo(nombre));
+        texto("El respaldo ZIP incluye los datos del proyecto, sus imágenes y el audio; así puedes guardarlo en Archivos o moverlo a otro teléfono. Puede ocupar hasta 1 GB.");
         texto("O úsalo como plantilla: cambias las imágenes por otras y se conserva todo lo demás, "
                 + "como el orden, las duraciones, el zoom, el texto con su estilo y las transiciones. "
                 + "El proyecto original no se modifica.");
@@ -7694,6 +8003,7 @@ public class MainActivity extends Activity {
         guia(t);
         boton("Sí, borrar el proyecto", () -> {
             Proyectos.borrar(this, nombre);
+            RespaldoProyectoVideo.borrarMedios(this, nombre);
             if (nombre.equals(vdProyecto)) vdProyecto = "";
             aviso("Proyecto borrado.");
             mostrarProyectos();
@@ -7712,6 +8022,7 @@ public class MainActivity extends Activity {
         j.put("fragFin", vdAudioPcm != null && vdFrag.activo() ? vdFrag.fin / (double) Audio.HZ : 0);
         j.put("formato", vdFormato);
         j.put("encuadre", vdEncuadre);
+        j.put("cropX", vdCropX); j.put("cropY", vdCropY);
         j.put("personal", vdPersonal);
         j.put("trans", vdTrans);
         j.put("transTipo", vdTransTipo);
@@ -7859,6 +8170,7 @@ public class MainActivity extends Activity {
             vdImagenes.addAll(nuevas);
             vdFormato = entre(j.optInt("formato", 0), 0, Video.TAMANOS.length - 1);
             vdEncuadre = entre(j.optInt("encuadre", 1), 0, Video.NOMBRES_ENCUADRE.length - 1);
+            vdCropX = entre(j.optInt("cropX", 0), -100, 100); vdCropY = entre(j.optInt("cropY", 0), -100, 100);
             vdPersonal = j.optBoolean("personal", false);
             vdTrans = j.optBoolean("trans", false);
             vdTransTipo = entre(j.optInt("transTipo", 0), 0, Audio.NOMBRES_TRANSICION.length - 1);
@@ -8181,31 +8493,41 @@ public class MainActivity extends Activity {
     /** Reproduce unos segundos de un audio de trabajo y avisa en estado cómo va. */
     private void escucharPcm(final File pcm, final long desdeMarco, final int segundos,
             final TextView estado, final String escuchando, final String terminado) {
+        final Button button = botonUltimoToque();
+        final String buttonLabel = button == null ? null : button.getText().toString();
+        if (button != null && pista != null && pistaControl == button && !pistaTermino) {
+            if (pista.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
+                pista.pause(); button.setText(pistaTextoBase == null ? "Reproducir" : pistaTextoBase);
+                estado.setText("Vista previa en pausa.");
+            } else {
+                pista.play(); button.setText("Pausar"); estado.setText(escuchando);
+            }
+            return;
+        }
         detenerVista();
         if (tts != null) tts.stop();
         final int id = pantallaId;
         estado.setText("Preparando el audio para escucharlo.");
+        if (button != null) button.setText("Preparando vista previa…");
         new Thread(() -> {
             short[] datos = null;
             String error = null;
-            try {
-                datos = Audio.tramo(pcm, desdeMarco, segundos);
-            } catch (Throwable e) {
-                error = textoError(e);
-            }
+            try { datos = Audio.tramo(pcm, desdeMarco, segundos); }
+            catch (Throwable e) { error = textoError(e); }
             final short[] d = datos;
             final String falla = error;
             runOnUiThread(() -> {
                 if (id != pantallaId) return;
                 if (falla != null) {
                     estado.setText(falla);
+                    if (button != null) button.setText("Reproducir");
                     return;
                 }
                 estado.setText(escuchando);
-                reproducir(d, () -> {
-                    if (id != pantallaId) return;
-                    estado.setText(terminado);
-                });
+                pistaEstado = estado; pistaTextoActivo = escuchando;
+                pistaTextoPausa = "Vista previa en pausa."; pistaTextoTerminado = terminado;
+                reproducir(d, () -> { if (id == pantallaId) estado.setText(terminado); });
+                if (button != null) { pistaControl = button; pistaTextoBase = buttonLabel; button.setText("Pausar"); }
             });
         }).start();
     }

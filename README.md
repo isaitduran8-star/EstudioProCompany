@@ -2,23 +2,28 @@
 
 Aplicación Android nativa accesible en Java, paquete `com.aplicacionescompany.estudiopro`. Código abierto derivado bajo MIT con avisos de terceros incluidos.
 
-## Versión estable 2.0
+## Versión estable
 
-La APK arm64-v8a fue compilada, alineada y firmada; se verificaron paquete, versionCode 32, versionName 2.0 y firma v3. **Todavía falta probarla en un teléfono.** Android siempre muestra su confirmación de instalación; el actualizador no instala en silencio.
+La versión estable vigente es **2.0**. La APK arm64-v8a fue compilada, alineada y firmada; se verificaron paquete, versión y firma v3. Aún falta confirmación de prueba en un teléfono. La versión estable y el manifiesto de actualización permanecen sin cambios. Android siempre muestra su confirmación de instalación.
 
-- [Descargar Estudio Pro Company 2.0 (APK)](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/EstudioProCompany-2.0-release-signed.apk)
-- [Manifiesto de actualización](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/version.json)
-- [Ver lanzamientos y código fuente](https://github.com/isaitduran8-star/EstudioProCompany/releases)
-- Archivo fuente completo: `EstudioProCompanyAudio-source-2.0.tar.gz` en los archivos del Release.
+- [Descargar Estudio Pro Company estable 2.0](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/EstudioProCompany-2.0-release-signed.apk)
+- [Manifiesto de actualización estable](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/version.json)
 
-La app comprueba actualizaciones automáticamente como máximo una vez cada 24 horas y permite buscarlas manualmente desde Configuración. Verifica paquete, versionCode, SHA-256 y certificado de firma antes de abrir el instalador de Android.
+## Prelanzamiento experimental 2.1-prealpha
+
+Esta compilación experimental incorpora respaldo ZIP portable para proyectos de video (incluye medios y valida sus SHA-256), posición numérica accesible del recorte, una película completa de ejemplo descargable bajo petición y reproducción/pausa de vistas previas dentro de la pantalla actual. El formato vertical/horizontal, las transiciones visuales y el autoguardado ya existían; se conservaron, sin duplicarlos.
+
+- [Ver notas y descargar el APK experimental 2.1-prealpha](https://github.com/isaitduran8-star/EstudioProCompany/releases/tag/2.1-prealpha)
+- Esta build fue compilada, firmada y validada en CI, pero **no está probada en dispositivo**. Es arm64-v8a y requiere Android 10/API 29+.
+
+El actualizador estable no se cambió para que no ofrezca automáticamente la prealpha.
 
 ## Compatibilidad y avisos
 
 - Requiere Android 10 / API 29 o posterior y dispositivo arm64-v8a; no funciona en teléfonos solo de 32 bits.
 - Los pesos/checkpoints de Phonon español y Pocket TTS se descargan por separado. El checkpoint Phonon español es CC BY-NC 4.0, no comercial.
 - El modelo Demucs se descarga por separado. Mientras se aclara la contradicción de licencia de los pesos, su uso queda limitado a evaluación personal no comercial.
-- El clip Big Buck Bunny se descarga desde Blender Foundation con atribución CC BY 3.0; el aviso de derechos y crédito está en el código fuente.
-- Lee `LICENSE-ORIGINAL-MIT.txt`, `third_party/` y los avisos dentro del archivo fuente antes de redistribuir.
+- Los recursos Big Buck Bunny se descargan de Blender Foundation con atribución CC BY 3.0; derechos y hashes están en los avisos fuente.
+- Lee `LICENSE-ORIGINAL-MIT.txt`, `third_party/` y los avisos del archivo fuente antes de redistribuir.
 
 El repositorio privado `EstudioProCompany-Phonon-build` se mantiene separado para compilaciones. No incluye credenciales ni claves de firma.

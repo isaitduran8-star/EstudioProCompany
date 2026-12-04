@@ -468,7 +468,7 @@ final class Video {
 
     /** Prepara el fondo del cuadro: negro, o la imagen muy difuminada si el encuadre es el 1. */
     private static void dibujarFondo(Bitmap src, Bitmap dest, int w, int h, int modo,
-            ColorFilter cf) {
+            ColorFilter cf, int offsetX, int offsetY) {
         Canvas cv = new Canvas(dest);
         Paint pt = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         cv.drawColor(Color.BLACK);
@@ -482,8 +482,11 @@ final class Video {
         float s2 = Math.max((float) pw / sw, (float) ph / sh);
         float dw2 = sw * s2;
         float dh2 = sh * s2;
-        c2.drawBitmap(src, null, new RectF((pw - dw2) / 2, (ph - dh2) / 2, (pw + dw2) / 2,
-                (ph + dh2) / 2), pt);
+        float extraX = Math.max(0f, dw2 - pw);
+        float extraY = Math.max(0f, dh2 - ph);
+        float left = (pw - dw2) / 2f - clampCrop(offsetX) * extraX / 200f;
+        float top = (ph - dh2) / 2f - clampCrop(offsetY) * extraY / 200f;
+        c2.drawBitmap(src, null, new RectF(left, top, left + dw2, top + dh2), pt);
         pt.setColorFilter(cf);
         cv.drawBitmap(peq, null, new RectF(0, 0, w, h), pt);
         peq.recycle();
@@ -727,8 +730,10 @@ final class Video {
     }
 
     /** Dibuja el cuadro: el fondo, la imagen aumentada z veces desde el centro y el texto encima. */
+    private static int clampCrop(int value) { return Math.max(-100, Math.min(100, value)); }
+
     private static void dibujarPrimerPlano(Bitmap src, Bitmap fondo, Bitmap dest, int w, int h,
-            int modo, float z, Rotulo rot, AnimTexto an, ColorFilter cf, Bitmap vig) {
+            int modo, float z, int offsetX, int offsetY, Rotulo rot, AnimTexto an, ColorFilter cf, Bitmap vig) {
         Canvas cv = new Canvas(dest);
         Paint pt = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
         cv.drawBitmap(fondo, 0, 0, null);
@@ -739,8 +744,11 @@ final class Video {
         float dw = sw * s * z;
         float dh = sh * s * z;
         pt.setColorFilter(cf);
-        cv.drawBitmap(src, null, new RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2,
-                (h + dh) / 2), pt);
+        float extraX = Math.max(0f, dw - w);
+        float extraY = Math.max(0f, dh - h);
+        float left = (w - dw) / 2f - clampCrop(offsetX) * extraX / 200f;
+        float top = (h - dh) / 2f - clampCrop(offsetY) * extraY / 200f;
+        cv.drawBitmap(src, null, new RectF(left, top, left + dw, top + dh), pt);
         if (vig != null) cv.drawBitmap(vig, 0, 0, null);
         if (rot == null) return;
         rot.dibujar(an == null ? -1 : an.letras);
@@ -945,7 +953,7 @@ final class Video {
      * bordes (0 ninguna, ver NOMBRES_VINETA). Son efectos fijos: no piden más cuadros por segundo.
      */
     static void crear(Context c, List<Imagen> imagenes, double[] durSeg, File audioM4a,
-            double totalSeg, int formato, int encuadre, int flash, int transVis, int transDur,
+            double totalSeg, int formato, int encuadre, int cropX, int cropY, int flash, int transVis, int transDur,
             int ligero, int filtro, int vineta, File salida, File temporal, Audio.Progreso prog,
             Audio.Cancelado can) throws Exception {
         final int[] tam = tamano(formato, ligero);
@@ -1055,7 +1063,7 @@ final class Video {
                 // Con zoom se carga la imagen más grande, para que al acercarla no se vea borrosa.
                 Bitmap src = cargar(c, im.uri, zoomea ? Math.max(w, h) * 3 / 2 : Math.max(w, h));
                 Bitmap fondo = (conTransVis && prevFondo == fondoA) ? fondoB : fondoA;
-                dibujarFondo(src, fondo, w, h, encuadre, cf);
+                dibujarFondo(src, fondo, w, h, encuadre, cf, cropX, cropY);
                 final Rotulo rot = rotulo(im, w, h);
                 final long ini = cuadroActual;
                 final long cuantos = fin - ini;
@@ -1072,7 +1080,7 @@ final class Video {
                     // La imagen que sale, tal como quedó en su último cuadro.
                     float zFin = prevZoom == 1 ? (float) (1 + ZOOM_MAX) : 1f;
                     animar(prevIm, prevCuantos - 1, prevCuantos, fps, prevRot, an);
-                    dibujarPrimerPlano(prevSrc, prevFondo, saliente, w, h, encuadre, zFin, prevRot,
+                    dibujarPrimerPlano(prevSrc, prevFondo, saliente, w, h, encuadre, zFin, cropX, cropY, prevRot,
                             an, cf, vig);
                 }
                 final long[] ventAnim = cuadrosAnimTexto(im, rot, cuantos, fps);
@@ -1098,7 +1106,7 @@ final class Video {
                                         : 1 + ZOOM_MAX * (1 - s));
                             }
                             animar(im, rel, cuantos, fps, rot, an);
-                            dibujarPrimerPlano(src, fondo, cuadro, w, h, encuadre, z, rot, an, cf,
+                            dibujarPrimerPlano(src, fondo, cuadro, w, h, encuadre, z, cropX, cropY, rot, an, cf,
                                     vig);
                             Bitmap listo = cuadro;
                             if (enTrans) {
@@ -1111,7 +1119,7 @@ final class Video {
                         } else {
                             if (!baseLista) {
                                 an.reiniciar();
-                                dibujarPrimerPlano(src, fondo, cuadro, w, h, encuadre, 1f, rot, an,
+                                dibujarPrimerPlano(src, fondo, cuadro, w, h, encuadre, 1f, cropX, cropY, rot, an,
                                         cf, vig);
                                 aYuv(cuadro, w, h, px, yy, uu, vv);
                                 baseLista = true;

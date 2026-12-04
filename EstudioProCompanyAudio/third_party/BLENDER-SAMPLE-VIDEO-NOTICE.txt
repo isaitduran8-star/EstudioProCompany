@@ -1,9 +1,19 @@
-Recurso de ejemplo: tráiler de Big Buck Bunny (versión para móvil)
+Recursos de ejemplo de Big Buck Bunny
+
 Autor y titular: (c) copyright 2008, Blender Foundation / www.bigbuckbunny.org
-Fuente: https://download.blender.org/peach/trailer/trailer_iphone.m4v
 Información y atribución solicitada por el autor: https://peach.blender.org/about/
-Licencia: Creative Commons Attribution 3.0 Unported
-Texto: https://creativecommons.org/licenses/by/3.0/legalcode
-La licencia permite compartir y adaptar el recurso, incluso comercialmente, si se da crédito, se enlaza la licencia y se indican los cambios. Las marcas y logotipos quedan excluidos. La inclusión en Estudio Pro Company no implica que Blender Foundation avale la app. La biblioteca está diseñada para practicar con proyectos personales.
-Archivo tal como lo sirve el proveedor: 3,889,885 bytes, 33.023 segundos, H.264/AAC, 480x270; SHA-256: 2e09da35a9093921001a6f0a01fc544ba20a84588c4f9bc9a52b506888478280.
-El video no se incluye en la APK ni se vuelve a alojar: se descarga desde download.blender.org solo a petición de la persona usuaria.
+Licencia: Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+Texto legal: https://creativecommons.org/licenses/by/3.0/legalcode
+La licencia permite compartir y adaptar los recursos, incluso comercialmente, si se da crédito, se enlaza la licencia y se indican los cambios. Las marcas y logotipos quedan excluidos. La inclusión en Estudio Pro Company no implica que Blender Foundation avale la app. Los recursos se ofrecen como material de práctica.
+
+1) Tráiler para móvil
+Fuente: https://download.blender.org/peach/trailer/trailer_iphone.m4v
+Tamaño: 3,889,885 bytes; duración: 33.023 s; H.264/AAC; 480x270.
+SHA-256: 2e09da35a9093921001a6f0a01fc544ba20a84588c4f9bc9a52b506888478280
+
+2) Película completa Big Buck Bunny 320x180
+Paquete oficial ZIP: https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4.zip
+El paquete pesa 64,657,225 bytes; contiene solo BigBuckBunny_320x180.mp4, de 64,657,027 bytes, duración 596.459 s, H.264/AAC, 320x180.
+SHA-256 del ZIP: 109e3ede8790bd633f374ca311d9cc61dce8d7f98f5b0797ca98199c9fbceedf
+SHA-256 del MP4 extraído: f78f39603e6774907f2faafabf26a667f4a6fc31769ec304a8a8f7c62d280508
+La app descarga a petición, verifica tamaño y SHA-256 del ZIP y del MP4, extrae el único archivo permitido y borra el paquete temporal. Ninguno de los dos recursos se incluye en la APK ni se vuelve a alojar.
