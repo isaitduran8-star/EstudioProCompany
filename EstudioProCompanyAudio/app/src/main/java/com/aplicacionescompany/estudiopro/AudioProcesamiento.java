@@ -79,6 +79,45 @@ final class AudioProcesamiento {
         if (progreso != null) progreso.porcentaje(100);
     }
 
+    /** Añade silencio PCM real al inicio y/o final, por bloques y sin cargar el audio en memoria. */
+    static void agregarSilencio(File entrada, File salida, long inicioMarcos, long finalMarcos,
+            Audio.Progreso progreso, Audio.Cancelado cancelado) throws Exception {
+        if (!entrada.isFile() || entrada.length() % Audio.BYTES_MARCO != 0)
+            throw new IllegalArgumentException("El audio de trabajo no es válido.");
+        inicioMarcos = Math.max(0, inicioMarcos);
+        finalMarcos = Math.max(0, finalMarcos);
+        long total = entrada.length() / Audio.BYTES_MARCO;
+        long completo = inicioMarcos + total + finalMarcos;
+        byte[] silencio = new byte[1 << 16];
+        byte[] bloque = new byte[1 << 16];
+        salida.delete();
+        try (java.io.OutputStream out = new BufferedOutputStream(new FileOutputStream(salida), 1 << 16);
+             java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(entrada), 1 << 16)) {
+            long escritos = 0;
+            long quedan = inicioMarcos * Audio.BYTES_MARCO;
+            while (quedan > 0) {
+                if (cancelado != null && cancelado.si()) throw new Audio.Cancelacion();
+                int n = (int) Math.min(silencio.length, quedan);
+                n -= n % Audio.BYTES_MARCO;
+                out.write(silencio, 0, n); quedan -= n; escritos += n / Audio.BYTES_MARCO;
+            }
+            int n;
+            while ((n = in.read(bloque)) != -1) {
+                if (cancelado != null && cancelado.si()) throw new Audio.Cancelacion();
+                out.write(bloque, 0, n); escritos += n / Audio.BYTES_MARCO;
+                if (progreso != null) progreso.porcentaje((int)Math.min(99, escritos * 100 / Math.max(1, completo)));
+            }
+            quedan = finalMarcos * Audio.BYTES_MARCO;
+            while (quedan > 0) {
+                if (cancelado != null && cancelado.si()) throw new Audio.Cancelacion();
+                int z = (int)Math.min(silencio.length, quedan);
+                z -= z % Audio.BYTES_MARCO;
+                out.write(silencio, 0, z); quedan -= z; escritos += z / Audio.BYTES_MARCO;
+            }
+        } catch (Exception e) { salida.delete(); throw e; }
+        if (progreso != null) progreso.porcentaje(100);
+    }
+
     static void limitarPicos(File entrada,File salida,Audio.Progreso progreso,Audio.Cancelado cancelado)throws Exception{
         long total=entrada.length()/Audio.BYTES_MARCO,done=0;double threshold=23170.0,gain=1.0,attack=.25,release=.002;short[] s=new short[8192*2];salida.delete();
         try(Audio.Lector reader=new Audio.Lector(entrada);OutputStream out=new BufferedOutputStream(new FileOutputStream(salida),1<<16)){int n;while((n=reader.leer(s,0,8192))>0){if(cancelado!=null&&cancelado.si())throw new Audio.Cancelacion();for(int i=0;i<n;i++){double peak=Math.max(Math.abs((int)s[i*2]),Math.abs((int)s[i*2+1]));double target=peak>threshold?threshold/peak:1.0;gain+=(target-gain)*(target<gain?attack:release);s[i*2]=limitar(s[i*2]*gain);s[i*2+1]=limitar(s[i*2+1]*gain);}byte[] b=new byte[n*Audio.BYTES_MARCO];for(int i=0;i<n*2;i++){b[i*2]=(byte)s[i];b[i*2+1]=(byte)(s[i]>>>8);}out.write(b);done+=n;if(progreso!=null)progreso.porcentaje((int)Math.min(100,done*100/Math.max(1,total)));}}catch(Exception e){salida.delete();throw e;}if(progreso!=null)progreso.porcentaje(100);

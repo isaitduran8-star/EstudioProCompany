@@ -1,72 +1,49 @@
-# Estudio Pro Company — 2.1-prealpha (cambios experimentales en preparación)
+# Estudio Pro Company para Android — 2.1
 
-Aplicación Android nativa en Java, con interfaz propia y accesible. Identificador conservado: `com.aplicacionescompany.estudiopro`. Esta edición adapta funciones del proyecto **Estudio Café Tecnológico**, creado por `dioniciotrinidad93-cell`, bajo licencia MIT; el aviso de copyright y la licencia íntegra se conservan en `LICENSE-ORIGINAL-MIT.txt` y en el APK.
+Aplicación Android nativa accesible en Java, paquete `com.aplicacionescompany.estudiopro`. Código derivado bajo MIT con el aviso del proyecto de origen y licencias de terceros conservados.
 
-## Audio
+## Novedades de la versión 2.1
 
-- Grabar audio, mezclar, recortar, unir, cambiar velocidad, aplicar efectos, fundidos, normalización y atenuación de sonidos bajos. En el mezclador se pueden automatizar los volúmenes de voz y música con puntos por tiempo; la vista previa usa esa automatización. Los audios unidos permiten transiciones de fundido cruzado, además de pausas.
-- Convertir, dividir y procesar por lotes a M4A, WAV o MP3. MP3 usa Jump3r 1.0.5; permite calidad de 128, 192 o 256 kb/s.
-- Separación local de voz e instrumental con Demucs: modelo int8 se descarga al pedirlo (~80,2 MiB), su SHA-256 se verifica y se guarda en filesDir privado (no incluido en APK); después funciona offline. Produce dos WAV, con límite de 3 minutos. Antes de inferir revisa RAM libre/total y núcleos: hasta 4 hilos y lotes mayores en equipos con recursos altos; 1 hilo/lote 1 si Android reporta RAM libre baja. No exige 2 GB libres para iniciar. Acelera cambiando la configuración del runtime, no los pesos, y usa CPU/batería. Si falla, muestra mediciones y permite reintentar conservador sin volver a elegir el archivo.
-- Editor por fragmentos: elegir varios tramos en una grabación, moverlos, escucharlos por separado, previsualizar la secuencia y exportarla como un nuevo audio.
-- Revisar el nivel máximo, muestras cercanas al clipping y una vista compacta de niveles; comparar audio original con la versión editada y activar un limitador suave opcional.
-- Cambiar estéreo a mono, copiar un canal a ambos lados o intercambiar canales.
-- Atenuar sonidos bajos y ruido de fondo con umbral gradual; no separa habla y ruido, por lo que puede bajar voces suaves.
-- Ecualización sencilla de graves y agudos, con limitación suave de picos.
-- La reproducción de audio que se inicia con «Reproducir aquí» ahora comienza en la pantalla actual: el mismo botón cambia a «Pausar» y vuelve a «Reproducir» al detenerse; hay una barra para buscar el momento. Las vistas previas PCM también se pueden pausar desde el botón que las inició. Ya no se abre una pantalla separada de reproductor.
-- Actualizar título, artista y álbum de un resultado guardado cuando MediaStore permita editarlo.
-- Editar etiquetas ID3v2.3 de MP3 (título, artista, álbum) sin volver a comprimir el audio; administrar resultados de la app en una biblioteca, abrirlos, renombrarlos, reproducir o compartir audio y borrar archivos.
-- Preparar un tono M4A para Ringtones/Estudio Pro Company; elegirlo después depende de las opciones del teléfono.
-- Texto a voz con los motores instalados: cada bloque tiene su etiqueta de motor, texto y una voz predeterminada o elegida de las que el motor publica. Se pueden guardar varios guiones con nombre, administrarlos, ajustar pronunciación mediante sustituciones y usar las pausas entre bloques. La app ya no reemplaza automáticamente la voz predeterminada de Android por una voz offline de menor calidad; conserva la configuración del motor, salvo que se elija voz por bloque. El guion se guarda automáticamente. WAV es el formato inicial para evitar una compresión con pérdida adicional; también se puede exportar M4A o MP3. La app no envía el texto a un servicio de voz propio, pero un motor del teléfono puede usar red o limitar voces/texto.
-- Clonar voz es independiente de Texto a voz: no muestra motores TTS del dispositivo, que siguen disponibles solo en Texto a voz. Se puede elegir o grabar la referencia, escucharla antes de generar y borrarla. La referencia queda en almacenamiento privado. La ruta de clonación usa Pocket TTS como único motor: descarga bajo petición el paquete español FP32 (207.487.086 bytes comprimidos, ~419 MiB expandidos), verifica el SHA-256 publicado, procesa referencia y texto localmente y permite escuchar la salida. Usa WAV/M4A y otros formatos que el decodificador del teléfono admita; referencia recomendada de 5–15 s, 3–30 s aceptados; texto hasta 300 caracteres. El motor genera PCM mono de 24 kHz. El usuario confirmó que Pocket TTS funciona en su teléfono. Solo se descarga el modelo; el audio de referencia y el texto se procesan localmente.
-- Gradium/Phonon es una ruta independiente en Inicio, separada de Texto a voz con motores del teléfono y de Clonar voz con Pocket TTS. Su pantalla tiene un gestor interno para importar `.safetensors`, aviso configurable de licencia/consentimiento, importación de checkpoint desde una carpeta de almacenamiento con `config.json`, `tokenizer.json` y pesos, y campo propio de texto con síntesis local mediante `libptts_ffi.so`. Se usa el checkpoint español Phonon 40m de Hugging Face, que requiere aceptar términos y descargarlo por separado; el modelo CC BY-NC 4.0 no permite uso comercial. La voz se copia a `voices/` del modelo y se selecciona por nombre base. Salida WAV PCM 24 kHz mono. El runtime Android se enlaza vía JNA 5.17.0 y se limita a arm64-v8a; la biblioteca se obtuvo del lanzamiento comunitario Phonon TTS v1.1.0 y se verificó con el hash publicado de la APK. La síntesis se ejecuta localmente. Los pesos del modelo no van en la APK.
-- Proyectos de audio persistentes, con hasta cinco versiones PCM, marcadores temporales, vista previa desde el tiempo elegido, recuperación del último proyecto, respaldo ZIP e importación de respaldos. Los proyectos se guardan en el almacenamiento privado de la app y pueden ocupar mucho espacio.
+- El editor de audio permite agregar silencio digital al inicio, al final o en ambos lados, con duración configurable de 0 a 300 segundos. La fuente no se modifica; el resultado queda como nueva versión del historial y se puede deshacer.
+- Generación de un borrador de subtítulos SRT a partir del audio con Gemini, con tiempos estimados por el modelo. Se puede abrir en el editor SRT existente para corregir texto y sincronización. Requiere conexión y clave propia de Gemini; no se debe considerar listo sin revisar.
+- Historial de hasta 20 versiones de datos de proyecto de video guardadas con el mismo nombre, con deshacer y rehacer. Se guardan los datos del proyecto, no copias adicionales de los medios.
+- Cola para comprimir hasta 20 videos en secuencia, con opciones comunes de bitrate y resolución, avance y cancelación. Los archivos ya guardados se conservan si se cancela.
+- Opción de recorte de video por fotograma que vuelve a codificar H.264 para ajustar los límites a cuadros en vez de limitarse al fotograma clave anterior. El audio se conserva en límites de paquete de su códec; comprueba sincronización y compatibilidad de codificador en tu teléfono.
+- En Configuración se pueden elegir carpetas para copias portables de proyectos de video, audio y guiones de texto a voz. Si no eliges una, la copia externa queda desactivada y los proyectos siguen en el almacenamiento predeterminado de la app. Los proyectos de trabajo continúan en el espacio privado de la app para edición y recuperación; las carpetas elegidas reciben ZIP de proyecto con medios, ZIP de audio o JSON del guion, respectivamente.
+- El diálogo de bienvenida incluye «¡Feliz Navidad a todos! Les desea todo el equipo de Aplicaciones Company.»
 
-## Video y subtítulos
+## Funciones existentes
 
-- Crear videos, añadir audio, unir videos, guardar y recuperar proyectos de video. Los proyectos guardados ahora pueden exportarse como ZIP portable con sus imágenes y audio, e importarse desde Archivos; el respaldo verifica las huellas SHA-256, limita medios a 1 GB y evita que un ZIP sustituya rutas fuera de la app.
-- Biblioteca de videos de ejemplo: tráiler móvil y película completa Big Buck Bunny 320×180, ambos descargables bajo petición desde Blender Foundation y reproducibles dentro de la app. Antes de abrir la biblioteca y antes de descargar aparece, por defecto, un aviso de derechos; se puede ocultar en Configuración y las fichas siguen accesibles. La película completa ocupa unos 64,7 MB más espacio temporal de verificación. Cada recurso muestra fuente, crédito, tamaño y licencia CC BY 3.0. Los archivos no se incluyen en la APK; se valida SHA-256 del tráiler o del ZIP y el MP4 extraído. Revisar `third_party/BLENDER-SAMPLE-VIDEO-NOTICE.txt`; Blender Foundation no avala la app.
-- Actualizador: comprueba automáticamente cada 24 horas al iniciar (opcional y configurable) y ofrece buscar manualmente desde Configuración. Descarga solo de un manifiesto HTTPS de lanzamientos oficiales, valida paquete, versionCode, SHA-256 y certificado de firma, y después entrega el archivo a PackageInstaller. Android siempre muestra su confirmación: no es posible una instalación silenciosa en teléfonos normales. Para que funcione, la APK y `version.json` se publican como assets del Release en el repositorio público `isaitduran8-star/EstudioProCompany`, que también aloja el código abierto. El repositorio privado de compilación sigue separado y sin publicarse. Ejemplo de manifiesto: `third_party/ESTUDIO-PRO-UPDATE-MANIFEST-EXAMPLE.json`.
-- En el editor de video, además de formato horizontal, vertical/cuadrado y modos de encuadre existentes, la posición del recorte ahora se puede mover numéricamente en horizontal y vertical (-100 a 100), guardar en el proyecto y restaurar. Solo se aplica al modo que rellena el cuadro; el valor 0 conserva el recorte centrado.
-- Las transiciones visuales entre imágenes, incluyendo fundido, cortina, persianas y deslizamientos, ya existían; esta compilación las conserva y no duplica sus controles.
-- Extraer segmentos de video sin recodificar. El inicio puede ajustarse al fotograma clave anterior.
-- Comprimir video H.264 con el codificador disponible en el dispositivo y comparar tamaño, resolución y duración antes/después; se puede conservar resolución o reducir a 75 % o 50 % del ancho y alto. El modo es experimental y depende de códecs del teléfono; el audio se copia sin recodificar.
-- Rotar video cambiando metadatos de orientación sin recodificar; algunos reproductores pueden ignorar esos metadatos.
-- Añadir texto a un tramo y colocarlo arriba, al centro o abajo, además de una imagen como marca de agua en una esquina. Para esta superposición se recodifica H.264 y se limita la salida a 2,5 megapíxeles; revisar el resultado en el teléfono.
-- Crear subtítulos SRT, importarlos, editar textos y tiempos, desplazar la sincronización, guardar borradores y compartir el archivo junto con un video.
-- Incrustar textos temporizados del guion SRT en una copia de un video H.264. Esta operación vuelve a codificar la imagen; requiere códecs compatibles y limita la salida a 2,5 megapíxeles para moderar la memoria. El SRT original queda separado y no se modifica. Se puede reordenar subtítulos en la lista.
+### Audio
 
-## Tareas, almacenamiento e interfaz
+- Grabar audio; mezclar voz y música con automatización del volumen y bajada automática de música durante la voz; recortar, unir, fundir, normalizar, limitar picos y procesar por fragmentos.
+- Convertir múltiples archivos a M4A, WAV o MP3; dividir audios, reducir pausas internas, ecualizar, cambiar canales, cambiar velocidad y aplicar efectos.
+- Separar voz e instrumental localmente con Demucs, sujeto a los límites indicados en la aplicación y a las condiciones de licencia del modelo.
+- Texto a voz por bloques con varios motores, voces, guiones nombrados e importación/exportación; clonación Pocket TTS y ruta Gradium/Phonon se mantienen independientes.
+- Proyectos de audio con hasta cinco versiones PCM, historial deshacer/rehacer, marcadores, respaldo ZIP e importación. Los audios generados se pueden escuchar en la app.
+- La biblioteca de resultados permite abrir, renombrar, reproducir, compartir y borrar archivos.
 
-- Las tareas largas muestran porcentaje, tienen botón para cancelar y activan una notificación de primer plano mientras la app las procesa.
-- Configuración incluye limpieza de archivos temporales; no elimina proyectos ni medios exportados.
-- Inicio contiene las funciones. Acerca de y Licencias y créditos están en Configuración. La app conserva enlaces a Telegram, WhatsApp y YouTube de Aplicaciones Company.
-- Diálogo de bienvenida al iniciar con explicación y contacto WhatsApp; créditos se presentan una vez al primer inicio. Configuración ofrece interruptores para el diálogo de salida y la bienvenida, y mantiene los créditos accesibles.
-- Atrás en Inicio pide confirmación para salir, salvo que se desactive en Configuración. Atrás en pantallas internas sigue regresando al apartado anterior.
-- La interfaz usa textos y botones grandes para lectores de pantalla; el manejo real debe probarse en el dispositivo.
+### Video, imagen y subtítulos
 
-## Límites y compatibilidad
+- Crear video con imágenes/audio, varios formatos y encuadres, recorte numérico accesible, transiciones, texto por imagen, autoguardado, proyectos y respaldos ZIP completos con medios.
+- Crear y editar SRT, importar/exportar, ajustar sincronización, reordenar y grabar los subtítulos en una copia H.264 cuando los códecs del teléfono lo permiten.
+- Extraer rápido un tramo de video (el inicio puede ajustarse al fotograma clave anterior) o elegir el nuevo modo recodificado por cuadro.
+- Comprimir, rotar, unir videos, extraer audio, añadir título/marca de agua y usar plantillas originales.
+- Biblioteca Big Buck Bunny descargable bajo petición, con atribución y aviso CC BY 3.0. El archivo no está incluido en la APK.
 
-- Compresión y subtítulos incrustados requieren entrada H.264 y decodificador/codificador YUV que admita el teléfono; no están verificados en dispositivo real.
-- La extracción de video es rápida, no exacta al fotograma; el comienzo se redondea a un fotograma clave.
-- El guion SRT permanece separado incluso cuando se crea una copia con textos incrustados. El texto se dibuja en una franja inferior con sombra; revisar legibilidad, sincronización e imagen resultante antes de borrar el original.
-- Los proyectos de video ya tienen el autoguardado del proyecto original; los respaldos ZIP de esta tanda son para proyectos de audio.
-- La síntesis TTS depende de que haya al menos un motor con `synthesizeToFile` funcional y datos de voz adecuados. Algunas voces del sistema pueden usar red o tener restricciones del proveedor. La app ahora respeta la voz predeterminada del motor y permite seleccionar voces publicadas por él; si la propia síntesis del motor sale saturada o de baja calidad, la app no puede reconstruir detalles que ya no están en el audio generado. El funcionamiento depende de los motores y voces disponibles en cada teléfono.
-- El usuario reportó que en la 1.18-prealpha Phonon y la separación Demucs funcionaron excelente. La compatibilidad en otros modelos y el funcionamiento de cada códec, motor, flujo y función no están garantizados por esa prueba. La biblioteca de videos es nueva en esta compilación y requiere prueba en dispositivo.
+## Carpetas personalizadas
 
-## Licencias de terceros
+Los selectores de Configuración guardan una autorización persistente de acceso a la carpeta mediante el selector de Android. Para facilitar recuperación, el trabajo interno y los respaldos externos no son la misma copia: el editor sigue usando el almacenamiento privado de la app; la carpeta seleccionada recibe copias exportables automáticas al guardar proyectos de video, aplicar cambios a proyectos de audio y guardar guiones TTS. Respaldos de audio y video se importan con las funciones existentes de restauración; los guiones TTS se pueden importar como JSON desde su editor.
 
-- Proyecto base Estudio Café Tecnológico: MIT; ver `LICENSE-ORIGINAL-MIT.txt`.
-- Jump3r 1.0.5, coordenada Maven `de.sciss:jump3r:1.0.5`: LGPL 2.1 o posterior. Se incluye el JAR en `app/libs`, el artefacto fuente y POM en `third_party`, y el texto íntegro de la licencia `third_party/LGPL-2.1.txt`. El APK incluye la licencia y el aviso de Jump3r en sus assets. El script manual de compilación permite sustituir/recompilar el JAR.
-- ONNX Runtime Android 1.20.0 y la biblioteca `demucs-onnx` Java de Hamidreza Sadeghi se incluyen bajo MIT con avisos en assets/third_party. Sus binarios Android empaquetados son solo arm64-v8a.
-- Pocket TTS incluye el runtime C++ de VolgaGerm bajo MIT y la biblioteca JNI de Pocket TTS Android Engine 0.5.7, cuyo código está bajo AGPL-3.0; se incluyen fuentes y avisos correspondientes. El paquete de pesos no se integra en la APK: se descarga desde el lanzamiento oficial de comunidad, se verifica y conserva la atribución CC BY 4.0 por separado. Ver los archivos `third_party/POCKET-TTS-MODEL-NOTICE.txt`, `third_party/PocketTTS-Android-Engine-AGPL-3.0.txt`, `vendor/PocketTTS.cpp/LICENSE` y los avisos de dependencias. La redistribución de una app que incluya el JNI debe respetar AGPL-3.0 y proporcionar el código fuente correspondiente.
-- Phonon CPU runtime es MIT OR Apache-2.0; el artefacto arm64 `libptts_ffi.so` procede sin modificaciones del APK Phonon TTS Community v1.1.0, con enlace y SHA-256 publicado en `third_party/PHONON-THIRD-PARTY-NOTICE.txt`. JNA 5.17.0 tiene licencia Apache-2.0 OR LGPL-2.1-o-posterior con classpath exception. Los avisos/licencias completos se empacan en assets. El checkpoint Phonon 40m español se descarga/importa aparte bajo CC BY-NC 4.0; no está en el APK.
-- El modelo HT-Demucs int8 no se redistribuye con el APK; se descarga desde un repositorio público fijado a una revisión concreta, y se valida con SHA-256. El repositorio Hugging Face indica MIT, pero un documento de despliegue del mismo proyecto menciona CC BY-NC 4.0 para pesos v3/v4. La licencia de los pesos es contradictoria; hasta que el titular la aclare, el modelo debe usarse solo para evaluación personal no comercial. No se incluye el modelo en la APK y el lanzamiento de la app no otorga permiso comercial. Ver `third_party/DEMUCS-MODEL-NOTICE.txt`.
+## Requisitos, límites y verificación
 
-## Versión y requisitos
+- Android 10/API 29 o posterior y dispositivo arm64-v8a.
+- La generación SRT utiliza Gemini de Google y la clave del usuario; el audio se envía al servicio. Revisa el aviso de privacidad de la app antes de usar material confidencial.
+- El recorte por cuadro requiere video H.264 y codificador/decodificador compatible. El audio se copia en límites de paquete; no es una garantía de corte de muestra exacta.
+- Los modelos Phonon, Pocket TTS y Demucs se descargan por separado y tienen sus propios avisos/licencias; algunos usos son no comerciales. Revisa `third_party/` y Configuración > Licencias y créditos.
+- Esta publicación es una versión estable compilada y firmada. La validación automática del paquete y de la firma no sustituye pruebas funcionales en distintas marcas y códecs; reporta cualquier problema para corregirlo.
+- No se modifica la versión 2.0 histórica; 2.1 se publica como lanzamiento estable nuevo. El actualizador valida paquete, versión, SHA-256 y certificado, pero Android siempre pedirá confirmar instalación.
 
-- La versión estable anterior es 2.0 (`versionCode` 32), compilada y publicada; aún falta confirmar su prueba en el teléfono. Esta rama prepara 2.1-prealpha (`versionCode` 33) como build experimental y no debe considerarse probada hasta instalarla y verificarla en un dispositivo.
-- Paquete: `com.aplicacionescompany.estudiopro` (se conserva).
-- Android mínimo: 10 / API 29; compile SDK 36 y target SDK 34.
-- ABI incluida: arm64-v8a; no incluye dispositivos Android de 32 bits. La compatibilidad y el rendimiento de Phonon dependen del dispositivo; la compilación ARM64 genérica puede ser más lenta.
-- La APK se compila con Gradle 8.13 y JDK 17 en GitHub Actions y se firma con un certificado de lanzamiento. Verifica el SHA-256 indicado en la entrega.
-- El checkpoint Phonon español y los modelos de Pocket TTS y Demucs no se incluyen en la APK: cada uno se descarga por separado, bajo petición, y tiene sus propios términos. El clip de ejemplo tampoco se incluye; se descarga directamente del proveedor y tiene aviso específico de origen/atribución en `third_party/BLENDER-SAMPLE-VIDEO-NOTICE.txt`.
+## Licencias
+
+La app conserva el aviso y licencia MIT del proyecto original en `LICENSE-ORIGINAL-MIT.txt`. Los avisos completos de bibliotecas, modelos y recursos están en `third_party/`, `vendor/` y dentro del APK. Antes de redistribuir, revisa todas las licencias aplicables.

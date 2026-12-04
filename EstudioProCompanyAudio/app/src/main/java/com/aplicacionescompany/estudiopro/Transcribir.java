@@ -87,6 +87,95 @@ final class Transcribir {
         return r;
     }
 
+    /** Genera un borrador SRT con tiempos estimados por Gemini; requiere revisión humana. */
+    static String subtitular(File pcm44, File mono, String clave, int idioma,
+            Audio.Progreso prog, Audio.Cancelado can, StringBuilder acumulado) throws Exception {
+        aMono16k(pcm44, mono, escalar(prog, 0, 10), can);
+        long total = mono.length() / 2;
+        if (total < HZ / 2) throw new Exception("El audio es demasiado corto para generar subtítulos.");
+        boolean aac = probarAac();
+        long[] limites = cortes(mono, total, aac ? PARTE_AAC_SEG : PARTE_WAV_SEG);
+        int partes = limites.length - 1, numero = 1;
+        String[] modelos = Gemini.orden(clave, false);
+        StringBuilder srt = new StringBuilder();
+        for (int i = 0; i < partes; i++) {
+            if (can != null && can.si()) throw new Audio.Cancelacion();
+            short[] datos = leerMono(mono, limites[i], limites[i + 1]);
+            byte[] bytes = aac ? codificarAac(datos) : aWav(datos);
+            JSONArray partesEntrada = new JSONArray();
+            String idiomaTexto = idioma <= 0 ? "el idioma hablado" : IDIOMAS_TEXTO[idioma];
+            String previo = acumulado == null ? "" : acumulado.toString();
+            if (previo.length() > 500) previo = previo.substring(previo.length() - 500);
+            partesEntrada.put(Gemini.texto("Escucha el audio y crea subtítulos fieles en " + idiomaTexto
+                    + ". Devuelve únicamente subtítulos SRT válidos, sin Markdown ni explicación. "
+                    + "Usa marcas de tiempo HH:MM:SS,mmm relativas al inicio de ESTE fragmento, "
+                    + "subtítulos breves de una o dos líneas, sin inventar palabras; ajusta cada inicio "
+                    + "y final a la voz oída. El fragmento dura aproximadamente "
+                    + String.format(java.util.Locale.ROOT, "%.3f", (limites[i + 1] - limites[i]) / (double) HZ)
+                    + " segundos. Si el fragmento anterior terminó con «"
+                    + previo + "», continúa sin repetirlo."));
+            partesEntrada.put(Gemini.datos(aac ? "audio/aac" : "audio/wav", bytes));
+            String respuesta = limpiar(Gemini.generar(clave, modelos, partesEntrada, 240, can));
+            long offset = Math.round(limites[i] * 1000.0 / HZ);
+            String corregido = normalizarSrt(respuesta, offset, numero);
+            if (corregido.isEmpty()) throw new Exception("Gemini no devolvió marcas de tiempo SRT válidas para la parte " + (i + 1) + ".");
+            if (srt.length() > 0) srt.append("\n\n");
+            srt.append(corregido);
+            numero += contarSrt(corregido);
+            if (acumulado != null) acumulado.append(corregido).append("\n\n");
+            if (numero > 501) throw new Exception("La transcripción supera el límite de 500 subtítulos.");
+            prog.porcentaje(10 + (i + 1) * 90 / partes);
+        }
+        return srt.toString().trim();
+    }
+
+    private static int contarSrt(String s) {
+        int n = 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^\\d+\\s*$").matcher(s);
+        while (m.find()) n++;
+        return n;
+    }
+
+    private static String normalizarSrt(String raw, long offsetMs, int firstNumber) throws Exception {
+        String clean = limpiar(raw).replace("\r", "").trim();
+        String[] blocks = clean.split("\\n\\s*\\n");
+        java.util.regex.Pattern time = java.util.regex.Pattern.compile("(\\d{1,2}:\\d{2}:\\d{2}[,.]\\d{1,3})\\s*-->\\s*(\\d{1,2}:\\d{2}:\\d{2}[,.]\\d{1,3})");
+        StringBuilder out = new StringBuilder(); int number = firstNumber;
+        for (String block : blocks) {
+            String[] lines = block.split("\\n"); int at = -1; java.util.regex.Matcher matcher = null;
+            for (int i = 0; i < lines.length; i++) {
+                java.util.regex.Matcher candidate = time.matcher(lines[i]);
+                if (candidate.find()) { at = i; matcher = candidate; break; }
+            }
+            if (at < 0 || matcher == null) continue;
+            long a = tiempoMs(matcher.group(1)) + offsetMs, b = tiempoMs(matcher.group(2)) + offsetMs;
+            if (b <= a || a < 0) continue;
+            StringBuilder caption = new StringBuilder();
+            for (int i = at + 1; i < lines.length; i++) {
+                String line = lines[i].trim();
+                if (!line.isEmpty() && !line.matches("\\d+")) { if (caption.length() > 0) caption.append('\n'); caption.append(line); }
+            }
+            if (caption.length() == 0) continue;
+            if (out.length() > 0) out.append("\n\n");
+            out.append(number++).append('\n').append(formatoMs(a)).append(" --> ")
+                    .append(formatoMs(b)).append('\n').append(caption);
+        }
+        return out.toString();
+    }
+
+    private static long tiempoMs(String t) throws Exception {
+        String[] hms = t.replace(',', '.').split(":");
+        if (hms.length != 3) throw new Exception("Tiempo SRT inválido.");
+        double sec = Double.parseDouble(hms[2]);
+        return Math.round((Long.parseLong(hms[0]) * 3600 + Long.parseLong(hms[1]) * 60 + sec) * 1000);
+    }
+
+    private static String formatoMs(long millis) {
+        long ms = Math.max(0, millis), h = ms / 3600000; ms %= 3600000;
+        long m = ms / 60000; ms %= 60000; long s = ms / 1000; ms %= 1000;
+        return String.format(java.util.Locale.ROOT, "%02d:%02d:%02d,%03d", h, m, s, ms);
+    }
+
     private static String instruccion(int idioma, boolean hablantes, int parte, int partes,
             StringBuilder acumulado) {
         StringBuilder s = new StringBuilder();

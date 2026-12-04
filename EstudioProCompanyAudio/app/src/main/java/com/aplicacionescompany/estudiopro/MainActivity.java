@@ -366,6 +366,9 @@ public class MainActivity extends Activity {
     private File apBackupTemporal;
     private static final int PEDIDO_VIDEO_BACKUP_EXPORTAR = 63;
     private static final int PEDIDO_VIDEO_BACKUP_IMPORTAR = 64;
+    private static final int PEDIDO_CARPETA_VIDEO = 71;
+    private static final int PEDIDO_CARPETA_AUDIO = 72;
+    private static final int PEDIDO_CARPETA_TTS = 73;
     private File vdBackupTemporal;
     private int plusCalidadMp3 = 1;
     private int apCalidadMp3 = 1;
@@ -380,6 +383,10 @@ public class MainActivity extends Activity {
     private int apPuertaPct = 0;
     private boolean apNormalizar;
     private boolean apLimitador;
+    private double apSilencioInicioSeg;
+    private double apSilencioFinalSeg;
+    private EditText apSilencioInicioCampo;
+    private EditText apSilencioFinalCampo;
     private int apFormato;
 
     // ---------- Ciclo de vida ----------
@@ -931,6 +938,21 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int pedido, int resultado, Intent datos) {
         super.onActivityResult(pedido, resultado, datos);
+        if (pedido == PEDIDO_CARPETA_VIDEO || pedido == PEDIDO_CARPETA_AUDIO || pedido == PEDIDO_CARPETA_TTS) {
+            if (resultado == RESULT_OK && datos != null && datos.getData() != null) {
+                Uri tree = datos.getData();
+                try {
+                    int flags = datos.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    getContentResolver().takePersistableUriPermission(tree, flags);
+                    String key = pedido == PEDIDO_CARPETA_VIDEO ? "folder_projects_video"
+                            : pedido == PEDIDO_CARPETA_AUDIO ? "folder_projects_audio" : "folder_projects_tts";
+                    CarpetasProyectos.guardar(this, key, tree);
+                    aviso("Carpeta elegida: " + CarpetasProyectos.nombre(this, tree) + ". Los siguientes respaldos de proyectos se guardarán ahí.");
+                } catch (Exception e) { aviso("No pude conservar el acceso a esa carpeta. Elige otra carpeta que permita escritura."); }
+                mostrarCarpetasProyectos();
+            }
+            return;
+        }
         if (pedido == PEDIDO_TTS_EXPORTAR) {
             if(resultado==RESULT_OK&&datos!=null&&datos.getData()!=null&&ttsExportJson!=null){try(java.io.OutputStream out=getContentResolver().openOutputStream(datos.getData())){if(out==null)throw new IOException("No pude guardar el guion.");out.write(ttsExportJson.getBytes(java.nio.charset.StandardCharsets.UTF_8));aviso("Guion de texto a voz exportado.");}catch(Exception e){aviso("No pude guardar el guion: "+textoError(e));}}ttsExportJson=null;return;
         }
@@ -1288,6 +1310,7 @@ public class MainActivity extends Activity {
         boton("Colocar mis efectos de sonido", () -> entrar(this::efInicio, this::efManual));
         boton("Crear un efecto de sonido con ElevenLabs", () -> entrar(this::gsInicio, this::gsManual));
         boton("Transcribir un audio a texto", () -> entrar(this::trInicio, this::trManual));
+        boton("Generar subtítulos SRT automáticamente", this::trSrtInicio);
         boton("Convertir un video en audio", () -> entrar(this::eaInicio, this::eaManual));
 
         encabezado("Video e imágenes");
@@ -1322,7 +1345,7 @@ public class MainActivity extends Activity {
         if(isFinishing()||isDestroyed())return;
         if(!prefs.getBoolean("dialogo_bienvenida_activo",true)){apPreguntarRecuperacion();return;}
         new AlertDialog.Builder(this).setTitle("Bienvenido a Estudio Pro Company")
-                .setMessage("Estudio Pro Company reúne herramientas accesibles para grabar, editar, convertir y mezclar audio; crear voz desde texto con los motores del teléfono; y trabajar con videos, imágenes y subtítulos. Puedes reproducir los audios generados dentro de la aplicación y encontrar ajustes, información y licencias en Configuración.")
+                .setMessage("Estudio Pro Company reúne herramientas accesibles para grabar, editar, convertir y mezclar audio; crear voz desde texto con los motores del teléfono; y trabajar con videos, imágenes y subtítulos. Puedes reproducir los audios generados dentro de la aplicación y encontrar ajustes, información y licencias en Configuración.\n\n¡Feliz Navidad a todos!\nLes desea todo el equipo de Aplicaciones Company.")
                 .setNeutralButton("Contactar por WhatsApp",(d,w)->abrirEnAplicacion("https://wa.me/message/56AAVK4YDMJFL1","com.whatsapp"))
                 .setPositiveButton("Entendido",(d,w)->apPreguntarRecuperacion())
                 .setCancelable(false).show();
@@ -1335,6 +1358,32 @@ public class MainActivity extends Activity {
         Switch clips=new Switch(this);clips.setText("Mostrar aviso antes de abrir videos de ejemplo");clips.setTextSize(18);clips.setChecked(prefs.getBoolean("aviso_videos_ejemplo_activo",true));clips.setMinHeight(dp(56));clips.setContentDescription("Mostrar u ocultar el aviso sobre derechos, atribución y uso personal no comercial antes de abrir la biblioteca de videos de ejemplo");clips.setOnCheckedChangeListener((b,on)->prefs.edit().putBoolean("aviso_videos_ejemplo_activo",on).apply());contenido.addView(clips,new LinearLayout.LayoutParams(-1,-2));
     }
 
+    private void mostrarCarpetasProyectos() {
+        nuevaPantalla("Carpetas de proyectos", this::mostrarConfiguracion);
+        texto("Si eliges una carpeta, la aplicación guardará ahí copias de respaldo de esa clase de proyecto. Los proyectos de trabajo también permanecen dentro de la aplicación para poder editarlos y recuperarlos. Si no eliges carpeta, se usa solo el almacenamiento predeterminado de la app.");
+        carpetaProyectoFila("Proyectos de video", "folder_projects_video", PEDIDO_CARPETA_VIDEO);
+        carpetaProyectoFila("Proyectos de audio", "folder_projects_audio", PEDIDO_CARPETA_AUDIO);
+        carpetaProyectoFila("Guiones de texto a voz", "folder_projects_tts", PEDIDO_CARPETA_TTS);
+        boton("Volver a Configuración", this::mostrarConfiguracion);
+    }
+
+    private void carpetaProyectoFila(String titulo, String key, int request) {
+        Uri current = CarpetasProyectos.leer(this, key);
+        encabezado(titulo);
+        texto("Carpeta actual: " + CarpetasProyectos.nombre(this, current) + ".");
+        boton("Elegir carpeta para " + titulo.toLowerCase(Locale.ROOT), () -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            try { startActivityForResult(i, request); }
+            catch (Exception e) { aviso("No pude abrir el selector de carpetas."); }
+        });
+        if (current != null) boton("Usar carpeta predeterminada para " + titulo.toLowerCase(Locale.ROOT), () -> {
+            CarpetasProyectos.guardar(this, key, null);
+            mostrarCarpetasProyectos();
+        });
+    }
+
     private void mostrarConfiguracion() {
         menuRegreso = this::mostrarMenu;
         nuevaPantalla("Configuración", this::mostrarMenu);
@@ -1343,6 +1392,7 @@ public class MainActivity extends Activity {
         boton("Clave de Gemini", () -> mostrarClave(this::mostrarConfiguracion, this::mostrarConfiguracion));
         mostrarAjusteVibracion();
         mostrarAjustesDialogos();
+        boton("Carpetas de proyectos", this::mostrarCarpetasProyectos);
         encabezado("Actualizaciones de la aplicación");
         Switch actualizarAlIniciar = new Switch(this);
         actualizarAlIniciar.setText("Buscar actualizaciones al iniciar (cada 24 horas)");
@@ -4972,6 +5022,50 @@ public class MainActivity extends Activity {
         boton("Volver al menú", this::volverAlMenuFunciones);
     }
 
+    private void trSrtInicio() {
+        nuevaPantalla("Generar subtítulos SRT", this::volverAlMenuFunciones);
+        texto("Gemini escuchará el audio y preparará un borrador SRT con marcas de tiempo estimadas. Requiere tu clave de Gemini y conexión; revisa y corrige cada tiempo y texto antes de usarlo.");
+        if (trPcm == null || !trPcm.isFile()) {
+            boton("Elegir audio", () -> elegirArchivo(PEDIDO_TRANSCRIPCION, "audio/*", false,
+                    uris -> trCargar(uris.get(0), nombreDe(uris.get(0)), this::trSrtInicio, this::trSrtInicio)));
+        } else {
+            texto("Audio: " + trNombre + ". Duración aproximada: " + duracion(trMarcos) + ".");
+            ciclo("Idioma del audio", Transcribir.IDIOMAS, () -> trIdioma, v -> trIdioma = v);
+            claveBloque(this::trSrtInicio);
+            boton("Elegir otro audio", () -> { trReiniciar(); trSrtInicio(); });
+            boton("Crear borrador SRT", () -> conClave(this::trSrtGenerar, this::trSrtInicio));
+        }
+        boton("Volver al menú", this::volverAlMenuFunciones);
+    }
+
+    private void trSrtGenerar() {
+        if (trPcm == null || !trPcm.isFile()) { aviso("Primero elige un audio."); return; }
+        if (trMarcos / Audio.HZ > Transcribir.MAX_SEG) {
+            aviso("El límite es " + textoDuracion(Transcribir.MAX_SEG) + ". Elige un audio más corto."); return;
+        }
+        final File audio = trPcm, mono = cache("trans_srt_16k.pcm");
+        final String output = nombreArchivo(sinExtension(trNombre) + " - subtítulos", "Subtítulos") + ".srt";
+        final String clave = claveGemini(); final int idioma = trIdioma;
+        final StringBuilder partial = new StringBuilder(); final Uri[] saved = {null}; final String[] srt = {null};
+        trabajar("Generando subtítulos SRT", "Se enviará el audio a Gemini por partes para estimar los tiempos. Puede tardar. Revisa el SRT antes de publicarlo.",
+                (p, c) -> {
+                    try {
+                        srt[0] = Transcribir.subtitular(audio, mono, clave, idioma, p, c, partial);
+                        saved[0] = Audio.guardarTexto(this, srt[0], output);
+                    } finally { mono.delete(); }
+                },
+                () -> {
+                    nuevaPantalla("Borrador SRT listo", this::trSrtInicio);
+                    texto("Se guardó " + Audio.nombreGuardado(this, saved[0], output) + " en Documentos/Estudio Pro Company. Los tiempos son una estimación automática: corrige sincronización, palabras y nombres propios antes de usarlo.");
+                    boton("Abrir y corregir subtítulos", () -> srtImportar(saved[0]));
+                    boton("Abrir archivo SRT", () -> abrirArchivo(saved[0], "application/x-subrip"));
+                    boton("Compartir archivo SRT", () -> compartir(saved[0], "application/x-subrip"));
+                    boton("Generar otro SRT", () -> { trReiniciar(); trSrtInicio(); });
+                    boton("Volver al menú", this::volverAlMenuFunciones);
+                },
+                () -> { mono.delete(); trSrtInicio(); });
+    }
+
     // ----- Pasos guiados -----
 
     private void trInicio() {
@@ -6466,7 +6560,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Cambiar el motor del bloque").setItems(labels.toArray(new String[0]),(d,w)->{ttsBloquesUi.get(idx).paquete=packages.get(w);ttsBloquesUi.get(idx).voz=null;ttsBloquesUi.get(idx).idioma=null;ttsEditor();}).setNegativeButton("Cancelar",null).show();
     }
     private JSONArray ttsScriptList(){try{return new JSONArray(prefs.getString("tts_saved_scripts","[]"));}catch(Exception e){return new JSONArray();}}
-    private void ttsGuardarComoGuion(){ttsGuardarBorrador();EditText name=campoNombre("Nombre para este guion",prefs.getString("tts_guion_nombre","Mi guion"));boton("Guardar guion con este nombre",()->{String n=name.getText().toString().trim();if(n.isEmpty()){aviso("Escribe un nombre para el guion.");return;}JSONArray all=ttsScriptList();try{JSONObject entry=new JSONObject();entry.put("nombre",n);entry.put("bloques",new JSONArray(prefs.getString("tts_dialogue_draft","[]")));boolean replaced=false;for(int i=0;i<all.length();i++){JSONObject x=all.optJSONObject(i);if(x!=null&&x.optString("nombre").equalsIgnoreCase(n)){all.put(i,entry);replaced=true;break;}}if(!replaced)all.put(entry);prefs.edit().putString("tts_saved_scripts",all.toString()).putString("tts_guion_nombre",n).apply();aviso("Guion guardado.");ttsEditor();}catch(Exception e){aviso("No pude guardar el guion.");}});}
+    private void ttsGuardarComoGuion(){ttsGuardarBorrador();EditText name=campoNombre("Nombre para este guion",prefs.getString("tts_guion_nombre","Mi guion"));boton("Guardar guion con este nombre",()->{String n=name.getText().toString().trim();if(n.isEmpty()){aviso("Escribe un nombre para el guion.");return;}JSONArray all=ttsScriptList();try{JSONObject entry=new JSONObject();entry.put("nombre",n);entry.put("bloques",new JSONArray(prefs.getString("tts_dialogue_draft","[]")));boolean replaced=false;for(int i=0;i<all.length();i++){JSONObject x=all.optJSONObject(i);if(x!=null&&x.optString("nombre").equalsIgnoreCase(n)){all.put(i,entry);replaced=true;break;}}if(!replaced)all.put(entry);prefs.edit().putString("tts_saved_scripts",all.toString()).putString("tts_guion_nombre",n).apply();Uri folder=CarpetasProyectos.leer(this,"folder_projects_tts");if(folder!=null){try{byte[] bytes=entry.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8);CarpetasProyectos.escribir(this,folder,nombreArchivo(n,"Guion")+".estudiopro-tts.json","application/json",new java.io.ByteArrayInputStream(bytes));}catch(Exception backup){aviso("El guion quedó guardado en la app, pero no pude copiar su respaldo a la carpeta elegida: "+textoError(backup));}}aviso("Guion guardado.");ttsEditor();}catch(Exception e){aviso("No pude guardar el guion.");}});}
     private void ttsListaGuiones(){nuevaPantalla("Guiones guardados",this::ttsEditor);JSONArray all=ttsScriptList();if(all.length()==0)texto("Todavía no guardaste guiones con nombre.");for(int i=0;i<all.length();i++){JSONObject x=all.optJSONObject(i);if(x==null)continue;final String name=x.optString("nombre","Guion");final int idx=i;boton(name+" — "+(x.optJSONArray("bloques")==null?0:x.optJSONArray("bloques").length())+" bloques",()->ttsOpcionesGuion(idx));}boton("Guardar el guion actual",this::ttsGuardarComoGuion);boton("Volver",this::ttsEditor);}
     private void ttsOpcionesGuion(int idx){JSONArray all=ttsScriptList();JSONObject entry=all.optJSONObject(idx);if(entry==null){ttsListaGuiones();return;}String[] ops={"Abrir y editar","Cambiar nombre","Eliminar"};new AlertDialog.Builder(this).setTitle(entry.optString("nombre","Guion")).setItems(ops,(d,w)->{if(w==0){JSONArray blocks=entry.optJSONArray("bloques");ttsBloquesUi.clear();if(blocks!=null)for(int i=0;i<blocks.length();i++){JSONObject j=blocks.optJSONObject(i);if(j==null)continue;TtsBloqueUi b=new TtsBloqueUi();b.paquete=j.optString("engine","");b.texto=j.optString("text","");b.voz=j.optString("voice","");if(b.voz.isEmpty())b.voz=null;b.idioma=j.optString("locale","");if(b.idioma.isEmpty())b.idioma=null;b.velocidad=j.optInt("rate",0);b.tono=j.optInt("pitch",0);b.volumen=entre(j.optInt("volume",100),0,100);ttsBloquesUi.add(b);}prefs.edit().putString("tts_guion_nombre",entry.optString("nombre","Guion")).apply();ttsGuardarBorrador();ttsEditor();}else if(w==1){EditText e=campoNombre("Nombre nuevo",entry.optString("nombre"));boton("Guardar nombre",()->{try{entry.put("nombre",e.getText().toString().trim());prefs.edit().putString("tts_saved_scripts",all.toString()).apply();ttsListaGuiones();}catch(Exception ex){aviso("No pude cambiar el nombre.");}});}else new AlertDialog.Builder(this).setTitle("Eliminar guion").setMessage("Se borrará de los guiones guardados.").setNegativeButton("Cancelar",null).setPositiveButton("Eliminar",(dd,ww)->{JSONArray next=new JSONArray();for(int k=0;k<all.length();k++)if(k!=idx)next.put(all.opt(k));prefs.edit().putString("tts_saved_scripts",next.toString()).apply();ttsListaGuiones();}).show();}).setNegativeButton("Cancelar",null).show();}
     private void ttsReglas(){nuevaPantalla("Reglas de pronunciación",this::ttsEditor);texto("Sustituye palabras exactas antes de sintetizar; el texto original del guion no se modifica. Las reglas se aplican en el orden mostrado.");JSONArray rules;try{rules=new JSONArray(prefs.getString("tts_replacements","[]"));}catch(Exception e){rules=new JSONArray();}for(int i=0;i<rules.length();i++){JSONObject j=rules.optJSONObject(i);if(j!=null)texto("Sustituir “"+j.optString("buscar")+"” por “"+j.optString("decir")+"”.");}boton("Agregar sustitución",()->{LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);EditText from=new EditText(this),to=new EditText(this);from.setHint("Texto escrito");to.setHint("Texto que se pronunciará");from.setContentDescription("Palabra o sigla a encontrar");to.setContentDescription("Texto de pronunciación");box.addView(from);box.addView(to);new AlertDialog.Builder(this).setTitle("Nueva regla").setView(box).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{String a=from.getText().toString(),b=to.getText().toString();if(a.trim().isEmpty()){aviso("Escribe el texto que se sustituirá.");return;}JSONArray arr;try{arr=new JSONArray(prefs.getString("tts_replacements","[]"));JSONObject r=new JSONObject();r.put("buscar",a);r.put("decir",b);arr.put(r);prefs.edit().putString("tts_replacements",arr.toString()).apply();ttsReglas();}catch(Exception e){aviso("No pude guardar la regla.");}}).show();});if(rules.length()>0)boton("Borrar todas las reglas",()->new AlertDialog.Builder(this).setTitle("Borrar reglas").setMessage("Se eliminarán todas las sustituciones de pronunciación.").setNegativeButton("Cancelar",null).setPositiveButton("Borrar",(d,w)->{prefs.edit().remove("tts_replacements").apply();ttsReglas();}).show());boton("Volver",this::ttsEditor);}
@@ -7140,6 +7234,49 @@ public class MainActivity extends Activity {
 
     // ---------- Herramientas de procesamiento y proyectos de audio ----------
 
+    private void apRespaldarEnCarpeta(File projectFolder, String projectName,
+            Audio.Progreso progress, Audio.Cancelado cancel) throws Exception {
+        Uri destination = CarpetasProyectos.leer(this, "folder_projects_audio");
+        if (destination == null) return;
+        JSONObject metadata = apLeerMeta(projectFolder);
+        int max = entre(metadata.optInt("maxVersion", 0), 0, AP_MAX_VERSIONES);
+        File zip = cache("respaldo_audio_personalizado.zip");
+        long total = 0;
+        for (int i = 0; i <= max; i++) {
+            File f = new File(projectFolder, "audio_" + i + ".pcm");
+            if (f.isFile()) total += f.length();
+        }
+        if (total > 1024L * 1024 * 1024) throw new IOException("El respaldo supera el límite de 1 GB.");
+        try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(
+                    new java.io.BufferedOutputStream(new java.io.FileOutputStream(zip)))) {
+            java.io.File[] files = new java.io.File[max + 2];
+            files[0] = apMetaFile(projectFolder);
+            for (int i = 0; i <= max; i++) files[i + 1] = new File(projectFolder, "audio_" + i + ".pcm");
+            long copied = 0;
+            byte[] b = new byte[65536];
+            for (File f : files) {
+                if (f == null || !f.isFile()) continue;
+                if (cancel != null && cancel.si()) throw new Audio.Cancelacion();
+                out.putNextEntry(new java.util.zip.ZipEntry(f.getName()));
+                try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(f))) {
+                    int n;
+                    while ((n = in.read(b)) != -1) {
+                        if (cancel != null && cancel.si()) throw new Audio.Cancelacion();
+                        out.write(b, 0, n); copied += n;
+                        if (progress != null && total > 0) progress.porcentaje((int)Math.min(90, copied * 90 / total));
+                    }
+                }
+                out.closeEntry();
+            }
+        }
+        try (java.io.InputStream in = new java.io.BufferedInputStream(new java.io.FileInputStream(zip))) {
+            CarpetasProyectos.escribir(this, destination,
+                    nombreArchivo(projectName, "Proyecto de audio") + ".estudiopro-audio.zip",
+                    "application/zip", in);
+        } finally { zip.delete(); }
+        if (progress != null) progress.porcentaje(100);
+    }
+
     private File apBase() {
         File d = new File(getFilesDir(), "proyectos_audio");
         if (!d.exists()) d.mkdirs();
@@ -7280,12 +7417,13 @@ public class MainActivity extends Activity {
                         Audio.decodificar(this, uri, decoded, p, c);
                         apCopiar(decoded, new File(folder, "audio_0.pcm"));
                         apEscribirMeta(folder, base, original, 0, 0);
+                        apRespaldarEnCarpeta(folder, base, p, c);
                         decoded.delete();
                     },
                     () -> {
                         apCarpeta = folder; apNombre = base; apOriginal = original;
                         apVersion = 0; apMaxVersion = 0; apMarcas = new JSONArray(); apFundidoEntrada = 0; apFundidoSalida = 0;
-                        apPuertaPct = 0; apNormalizar = false; apFormato = 0;
+                        apPuertaPct = 0; apNormalizar = false; apLimitador = false; apSilencioInicioSeg = 0; apSilencioFinalSeg = 0; apFormato = 0;
                         apEditor();
                     },
                     () -> { decoded.delete(); apInicio(); });
@@ -7390,6 +7528,12 @@ public class MainActivity extends Activity {
         texto("Suaviza el inicio y el final del audio. Elige la duración en segundos.");
         apBarra("Fundido de entrada", apFundidoEntrada, 0, 15, v -> apFundidoEntrada = v);
         apBarra("Fundido de salida", apFundidoSalida, 0, 15, v -> apFundidoSalida = v);
+        encabezado("Silencio al inicio y al final");
+        texto("Agrega silencio digital real antes y/o después del audio. Es opcional, se mide en segundos y no altera la grabación original.");
+        apSilencioInicioCampo = campoNombre("Segundos de silencio al inicio (0 a 300)", String.format(Locale.ROOT, "%.2f", apSilencioInicioSeg));
+        apSilencioInicioCampo.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        apSilencioFinalCampo = campoNombre("Segundos de silencio al final (0 a 300)", String.format(Locale.ROOT, "%.2f", apSilencioFinalSeg));
+        apSilencioFinalCampo.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         encabezado("Volumen y ruido bajo");
         CheckBox norm = new CheckBox(this); norm.setText("Normalizar volumen (pico máximo -1 dBFS)");
         norm.setTextSize(17); norm.setChecked(apNormalizar); norm.setMinHeight(dp(52));
@@ -7440,10 +7584,20 @@ public class MainActivity extends Activity {
     private String apFormaOnda(File f,int bins){int[] peaks=new int[bins];long frames=f.length()/Audio.BYTES_MARCO;try(Audio.Lector reader=new Audio.Lector(f)){short[] b=new short[4096*2];long at=0;int n;while((n=reader.leer(b,0,4096))>0){for(int i=0;i<n;i++){int idx=(int)Math.min(bins-1,(at+i)*bins/Math.max(1,frames));peaks[idx]=Math.max(peaks[idx],Math.max(Math.abs((int)b[i*2]),Math.abs((int)b[i*2+1])));}at+=n;}}catch(Exception ignored){}String chars=" ▁▂▃▄▅▆▇█";StringBuilder s=new StringBuilder();for(int p:peaks)s.append(chars.charAt(Math.min(8,p*8/32768)));return s.toString();}
 
     private void apAplicar() {
-        if (apFundidoEntrada == 0 && apFundidoSalida == 0 && !apNormalizar && apPuertaPct == 0 && !apLimitador) {
+        try {
+            apSilencioInicioSeg = Double.parseDouble(apSilencioInicioCampo.getText().toString().trim().replace(',', '.'));
+            apSilencioFinalSeg = Double.parseDouble(apSilencioFinalCampo.getText().toString().trim().replace(',', '.'));
+        } catch (Exception e) { aviso("Escribe segundos válidos para el silencio inicial y final."); return; }
+        if (!Double.isFinite(apSilencioInicioSeg) || !Double.isFinite(apSilencioFinalSeg)
+                || apSilencioInicioSeg < 0 || apSilencioInicioSeg > 300
+                || apSilencioFinalSeg < 0 || apSilencioFinalSeg > 300) {
+            aviso("Cada silencio debe estar entre 0 y 300 segundos."); return;
+        }
+        if (apFundidoEntrada == 0 && apFundidoSalida == 0 && !apNormalizar && apPuertaPct == 0 && !apLimitador
+                && apSilencioInicioSeg == 0 && apSilencioFinalSeg == 0) {
             aviso("Elige al menos un ajuste antes de aplicarlo."); return;
         }
-        File input = apPcm(apVersion); File tmp = cache("ap_procesado.pcm");
+        File input = apPcm(apVersion); File tmp = cache("ap_procesado.pcm"); File padded = cache("ap_con_silencios.pcm");
         int oldVersion = apVersion, oldMax = apMaxVersion;
         File folder = apCarpeta; String projectName = apNombre, original = apOriginal;
         int fadeIn = apFundidoEntrada, fadeOut = apFundidoSalida, gate = apPuertaPct; boolean normalize = apNormalizar, limiter = apLimitador;
@@ -7454,6 +7608,12 @@ public class MainActivity extends Activity {
                     AudioProcesamiento.procesar(input, tmp, fadeIn, fadeOut, normalize, gate, p, c);
                     File finalPcm = tmp;
                     if(limiter){AudioProcesamiento.limitarPicos(tmp,limited,p,c);finalPcm=limited;}
+                    if (apSilencioInicioSeg > 0 || apSilencioFinalSeg > 0) {
+                        AudioProcesamiento.agregarSilencio(finalPcm, padded,
+                                Math.round(apSilencioInicioSeg * Audio.HZ),
+                                Math.round(apSilencioFinalSeg * Audio.HZ), p, c);
+                        finalPcm = padded;
+                    }
                     for (int i = oldVersion + 1; i <= oldMax; i++) new File(folder, "audio_" + i + ".pcm").delete();
                     int v = oldVersion, m = oldMax;
                     if (v >= AP_MAX_VERSIONES) {
@@ -7468,7 +7628,8 @@ public class MainActivity extends Activity {
                     int next = v + 1;
                     apCopiar(finalPcm, new File(folder, "audio_" + next + ".pcm"));
                     apEscribirMeta(folder, projectName, original, next, next);
-                    } finally { tmp.delete(); limited.delete(); }
+                    apRespaldarEnCarpeta(folder, projectName, p, c);
+                    } finally { tmp.delete(); limited.delete(); padded.delete(); }
                 },
                 () -> {
                     if (oldVersion >= AP_MAX_VERSIONES) { apVersion = oldVersion - 1; apMaxVersion = oldMax - 1; }
@@ -7544,6 +7705,21 @@ public class MainActivity extends Activity {
                     ()->{nuevaPantalla("Video guardado",this::vrecInicio);texto("Se guardó "+Audio.nombreGuardado(this,saved[0],outName)+" en Películas/Estudio Pro Company.");boton("Volver",this::vrecInicio);},
                     ()->{temp.delete();vrecInicio();});
         });
+        boton("Extraer con corte exacto por fotograma (recodifica)", () -> {
+            double a, b;
+            try { a = Double.parseDouble(from.getText().toString().trim().replace(',', '.')); b = Double.parseDouble(to.getText().toString().trim().replace(',', '.')); }
+            catch (Exception e) { aviso("Escribe los tiempos en segundos."); return; }
+            if (a < 0 || b <= a || b * 1_000_000 > total + 500_000) { aviso("Revisa el inicio y el final del tramo."); return; }
+            final String outName = nombreArchivo(name.getText().toString(), "Video fragmento") + " - exacto.mp4";
+            final File temp = cache("video_fragmento_exacto.mp4"); final Uri[] saved = {null};
+            trabajar("Recortando por fotogramas", "Se volverá a codificar el video H.264 para ajustar el inicio al primer cuadro disponible en o después del momento elegido. Puede tardar; el audio se copia en los límites admitidos por su códec.",
+                    (p, c) -> { try { VideoCompresor.comprimir(this, uri, 80, 100, Collections.emptyList(), null, 3,
+                            Math.round(a * 1_000_000), Math.round(b * 1_000_000), temp, p, c);
+                        saved[0] = Audio.guardar(this, temp, outName, "video/mp4", true);
+                    } finally { temp.delete(); } },
+                    () -> { nuevaPantalla("Tramo de video recortado", this::vrecInicio); texto("Se guardó una copia con corte ajustado por cuadro. Revisa sincronización y sonido en tu teléfono antes de borrar el original."); boton("Reproducir video", () -> abrirArchivo(saved[0], "video/mp4")); boton("Volver", this::vrecInicio); },
+                    () -> { temp.delete(); vrecFormulario(uri); });
+        });
         boton("Volver",this::vrecInicio);
     }
 
@@ -7570,7 +7746,61 @@ public class MainActivity extends Activity {
         nuevaPantalla("Comprimir un video", this::volverAlMenuFunciones);
         texto("Vuelve a codificar el video con menos datos para reducir su tamaño; conserva el tamaño de imagen y el audio original. La compresión depende del códec que acepte el teléfono. En esta versión experimental se admite H.264.");
         boton("Elegir video para comprimir", () -> elegirArchivo(38, "video/*", false, uris -> vcompAjustes(uris.get(0))));
+        boton("Preparar una cola para comprimir varios videos", this::vcompColaElegir);
         boton("Volver", this::volverAlMenuFunciones);
+    }
+
+    private static final int PEDIDO_VIDEO_COLA = 74;
+    private void vcompColaElegir() {
+        elegirArchivo(PEDIDO_VIDEO_COLA, "video/*", true, uris -> {
+            if (uris == null || uris.isEmpty()) { vcompInicio(); return; }
+            if (uris.size() > 20) { aviso("La cola admite hasta 20 videos por tanda."); vcompInicio(); return; }
+            vcompColaConfig(new ArrayList<>(uris));
+        });
+    }
+
+    private void vcompColaConfig(final List<Uri> videos) {
+        nuevaPantalla("Cola de compresión de video", this::vcompInicio);
+        texto("Videos en la cola: " + videos.size() + ". Se procesarán de uno en uno; los resultados que ya se hayan guardado se conservarán si cancelas.");
+        final int[] level = {1}, resolution = {0};
+        ciclo("Nivel de compresión", new String[]{"Ligera, conserva más calidad (80 % del bitrate)","Equilibrada (55 % del bitrate)","Fuerte, archivo más pequeño (35 % del bitrate)"}, () -> level[0], v -> level[0] = v);
+        ciclo("Resolución de salida", new String[]{"Conservar resolución","Reducir a 75 % del ancho y alto","Reducir a 50 % del ancho y alto"}, () -> resolution[0], v -> resolution[0] = v);
+        boton("Iniciar la cola", () -> vcompColaProcesar(videos, level[0], resolution[0]));
+        boton("Elegir otra lista", this::vcompColaElegir);
+        boton("Volver", this::vcompInicio);
+    }
+
+    private void vcompColaProcesar(final List<Uri> videos, final int level, final int resolution) {
+        final int ratio = level == 0 ? 80 : (level == 1 ? 55 : 35);
+        final int scale = resolution == 0 ? 100 : (resolution == 1 ? 75 : 50);
+        final ArrayList<String> failures = new ArrayList<>(); final int[] saved = {0};
+        final File temp = cache("video_cola.mp4");
+        trabajar("Comprimiendo cola de videos", "Procesaré cada video por separado. Puedes cancelar la cola; lo ya guardado no se borra.",
+                (p, c) -> {
+                    try {
+                        for (int i = 0; i < videos.size(); i++) {
+                            if (c.si()) throw new Audio.Cancelacion();
+                            Uri uri = videos.get(i); String base = sinExtension(nombreDe(uri));
+                            String outName = nombreArchivo(base + " - comprimido", "Video comprimido") + ".mp4";
+                            try {
+                                temp.delete();
+                                VideoCompresor.comprimir(this, uri, ratio, scale, Collections.emptyList(), temp,
+                                        escalar(p, i * 100 / videos.size(), (i + 1) * 100 / videos.size()), c);
+                                Audio.guardar(this, temp, outName, "video/mp4", true);
+                                saved[0]++;
+                            } catch (Audio.Cancelacion stop) { throw stop; }
+                              catch (Exception e) { failures.add(nombreDe(uri) + ": " + textoError(e)); }
+                              finally { temp.delete(); }
+                        }
+                    } finally { temp.delete(); }
+                },
+                () -> {
+                    nuevaPantalla("Cola de video terminada", this::vcompInicio);
+                    texto("Videos guardados: " + saved[0] + " de " + videos.size() + ". Los resultados están en Películas/Estudio Pro Company.");
+                    if (!failures.isEmpty()) texto("No se pudieron comprimir:\n" + android.text.TextUtils.join("\n", failures));
+                    boton("Volver a comprimir", this::vcompInicio);
+                    boton("Volver al menú", this::volverAlMenuFunciones);
+                }, () -> { temp.delete(); vcompColaConfig(videos); });
     }
     private void vcompAjustes(Uri uri) {
         String name=nombreDe(uri);String base=name.contains(".")?name.substring(0,name.lastIndexOf('.')):name;
@@ -7985,6 +8215,15 @@ public class MainActivity extends Activity {
                 + "destello, el texto de cada imagen con su fuente y sus colores, el formato y las "
                 + "descripciones.");
         boton("Abrir este proyecto", () -> abrirProyecto(nombre));
+        if (Proyectos.puedeDeshacer(this, nombre)) boton("Deshacer último guardado del proyecto", () -> {
+            try { if (Proyectos.deshacer(this, nombre)) { aviso("Se restauró la versión anterior guardada."); abrirProyecto(nombre); } }
+            catch (Exception e) { mostrarError("No pude deshacer el cambio. " + textoError(e), () -> mostrarProyecto(nombre)); }
+        });
+        if (Proyectos.puedeRehacer(this, nombre)) boton("Rehacer guardado deshecho", () -> {
+            try { if (Proyectos.rehacer(this, nombre)) { aviso("Se rehizo la versión guardada."); abrirProyecto(nombre); } }
+            catch (Exception e) { mostrarError("No pude rehacer el cambio. " + textoError(e), () -> mostrarProyecto(nombre)); }
+        });
+        texto("El historial de video guarda hasta 20 versiones de los datos del proyecto cuando lo guardas con el mismo nombre; no duplica los medios.");
         boton("Crear respaldo completo de este proyecto", () -> vdExportarRespaldo(nombre));
         texto("El respaldo ZIP incluye los datos del proyecto, sus imágenes y el audio; así puedes guardarlo en Archivos o moverlo a otro teléfono. Puede ocupar hasta 1 GB.");
         texto("O úsalo como plantilla: cambias las imágenes por otras y se conserva todo lo demás, "
@@ -8061,6 +8300,25 @@ public class MainActivity extends Activity {
         return j;
     }
 
+    private void respaldoVideoEnCarpeta(final String nombre, final Uri folder) {
+        if (folder == null) return;
+        final File zip = cache("respaldo_video_personalizado_" + System.currentTimeMillis() + ".zip");
+        trabajar("Guardando copia del proyecto de video",
+                "Creando un respaldo portable con sus medios y guardándolo en la carpeta elegida.",
+                (p, c) -> {
+                    try {
+                        RespaldoProyectoVideo.crear(this, nombre, zip, p, c);
+                        try (InputStream in = new FileInputStream(zip)) {
+                            CarpetasProyectos.escribir(this, folder,
+                                    nombreArchivo(nombre, "Proyecto de video") + ".estudiopro-video.zip",
+                                    "application/zip", in);
+                        }
+                    } finally { zip.delete(); }
+                },
+                () -> { aviso("Copia del proyecto guardada en la carpeta elegida."); mostrarProyecto(nombre); },
+                () -> { zip.delete(); mostrarProyecto(nombre); });
+    }
+
     private void guardarProyecto(String deseado, TextView estado) {
         String nombre = Proyectos.limpio(deseado);
         if (nombre.isEmpty()) nombre = "Mi proyecto de video";
@@ -8072,6 +8330,8 @@ public class MainActivity extends Activity {
             Proyectos.guardar(this, nombre, j);
             vdProyecto = nombre;
             estado.setText((existia ? "Proyecto actualizado: " : "Proyecto guardado: ") + nombre + ".");
+            Uri customFolder = CarpetasProyectos.leer(this, "folder_projects_video");
+            if (customFolder != null) respaldoVideoEnCarpeta(nombre, customFolder);
         } catch (Exception e) {
             estado.setText("No pude guardar el proyecto. " + textoError(e));
         }

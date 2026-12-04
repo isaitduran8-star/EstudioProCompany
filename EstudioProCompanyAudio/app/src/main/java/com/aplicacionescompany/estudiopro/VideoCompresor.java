@@ -24,6 +24,11 @@ final class VideoCompresor {
     static void comprimir(Context c,Uri u,int porcentaje,java.util.List<Texto> textos,File salida,Audio.Progreso prog,Audio.Cancelado cancelado)throws Exception{comprimir(c,u,porcentaje,100,textos,null,3,salida,prog,cancelado);}
     static void comprimir(Context c,Uri u,int porcentaje,int escala,java.util.List<Texto> textos,File salida,Audio.Progreso prog,Audio.Cancelado cancelado)throws Exception{comprimir(c,u,porcentaje,escala,textos,null,3,salida,prog,cancelado);}
     static void comprimir(Context c,Uri u,int porcentaje,int escala,java.util.List<Texto> textos,Uri watermark,int watermarkPos,File salida,Audio.Progreso prog,Audio.Cancelado cancelado)throws Exception{
+        comprimir(c,u,porcentaje,escala,textos,watermark,watermarkPos,0,Long.MAX_VALUE,salida,prog,cancelado);
+    }
+
+    /** Recodifica un intervalo exacto de cuadros; el audio se copia en límites de paquete del códec. */
+    static void comprimir(Context c,Uri u,int porcentaje,int escala,java.util.List<Texto> textos,Uri watermark,int watermarkPos,long clipStartUs,long clipEndUs,File salida,Audio.Progreso prog,Audio.Cancelado cancelado)throws Exception{
         MediaExtractor input = new MediaExtractor(); MediaCodec decoder = null, encoder = null;
         MediaMuxer muxer = null; Bitmap overlayBitmap=null,watermarkBitmap=null; int[] overlayPixels=null; boolean muxStarted=false, decStarted=false, encStarted=false;
         try {
@@ -35,6 +40,10 @@ final class VideoCompresor {
                 else if(mime!=null&&mime.startsWith("audio/")&&ai<0){ai=i;af=f;}
             }
             if(vi<0||vf==null)throw new Exception("No encontré una pista de video compatible.");
+            if (clipStartUs < 0) throw new IllegalArgumentException("El inicio no puede ser negativo.");
+            if (duration > 0 && (clipEndUs == Long.MAX_VALUE || clipEndUs > duration)) clipEndUs = duration;
+            if (clipEndUs <= clipStartUs) throw new IllegalArgumentException("El final debe estar después del inicio.");
+            long clipDuration = clipEndUs - clipStartUs;
             String mime=vf.getString(MediaFormat.KEY_MIME);
             if(!MediaFormat.MIMETYPE_VIDEO_AVC.equals(mime))throw new Exception("En esta versión experimental, la compresión necesita un video H.264. Puedes probar exportarlo desde la cámara o compartir otro archivo.");
             int srcW=vf.getInteger(MediaFormat.KEY_WIDTH),srcH=vf.getInteger(MediaFormat.KEY_HEIGHT);
@@ -64,17 +73,18 @@ final class VideoCompresor {
             // El audio se añade en formato original: solo se vuelve a codificar el video.
             if(af!=null)audioOut=muxer.addTrack(af);
             input.selectTrack(vi);
-            long firstPts=-1,lastFramePts=0;boolean inputEos=false,decoderEos=false,encoderInputEos=false,encoderEos=false;int lastPct=-1;
+            input.seekTo(clipStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+            long firstPts=clipStartUs,lastFramePts=0;boolean inputEos=false,decoderEos=false,encoderInputEos=false,encoderEos=false;int lastPct=-1;
             MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
             while(!encoderEos){
                 if(cancelado!=null&&cancelado.si())throw new Audio.Cancelacion();
-                if(!inputEos){int in=decoder.dequeueInputBuffer(10000);if(in>=0){ByteBuffer b=decoder.getInputBuffer(in);b.clear();int n=input.readSampleData(b,0);if(n<0){decoder.queueInputBuffer(in,0,0,0,MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputEos=true;}else{long pts=input.getSampleTime();if(firstPts<0)firstPts=pts;decoder.queueInputBuffer(in,0,n,pts,0);input.advance();}}}
+                if(!inputEos){int in=decoder.dequeueInputBuffer(10000);if(in>=0){ByteBuffer b=decoder.getInputBuffer(in);b.clear();long samplePts=input.getSampleTime();if(samplePts<0||samplePts>clipEndUs){decoder.queueInputBuffer(in,0,0,Math.max(0,clipEndUs-clipStartUs),MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputEos=true;}else{int n=input.readSampleData(b,0);if(n<0){decoder.queueInputBuffer(in,0,0,Math.max(0,clipEndUs-clipStartUs),MediaCodec.BUFFER_FLAG_END_OF_STREAM);inputEos=true;}else{decoder.queueInputBuffer(in,0,n,samplePts,0);input.advance();}}}}
                 if(decoderEos&&!encoderInputEos){int eosIn=encoder.dequeueInputBuffer(0);if(eosIn>=0){encoder.queueInputBuffer(eosIn,0,0,lastFramePts,MediaCodec.BUFFER_FLAG_END_OF_STREAM);encoderInputEos=true;}}
                 int out=decoder.dequeueOutputBuffer(info,10000);
                 if(out==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){ }
                 else if(out>=0){
                     boolean eos=(info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0;
-                    if(info.size>0){
+                    if(info.size>0&&info.presentationTimeUs>=clipStartUs&&info.presentationTimeUs<=clipEndUs){
                         Image src=decoder.getOutputImage(out);
                         if(src==null){decoder.releaseOutputBuffer(out,false);throw new Exception("El decodificador del teléfono no ofrece imagen YUV para este video.");}
                         int ein=encoder.dequeueInputBuffer(10000);
@@ -93,13 +103,13 @@ final class VideoCompresor {
                 }
                 while(true){int eo=encoder.dequeueOutputBuffer(info,0);if(eo==MediaCodec.INFO_TRY_AGAIN_LATER)break;
                     if(eo==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){MediaFormat fmt=encoder.getOutputFormat();videoOut=muxer.addTrack(fmt);muxer.start();muxStarted=true;}
-                    else if(eo>=0){if((info.flags&MediaCodec.BUFFER_FLAG_CODEC_CONFIG)!=0)info.size=0;if(info.size>0){if(!muxStarted)throw new Exception("El codificador no pudo preparar el archivo.");ByteBuffer b=encoder.getOutputBuffer(eo);if(b!=null)muxer.writeSampleData(videoOut,b,info);long pos=info.presentationTimeUs;if(prog!=null&&duration>0){int pct=(int)Math.min(90,pos*90/duration);if(pct/5!=lastPct/5){lastPct=pct;prog.porcentaje(pct);}}}if((info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0)encoderEos=true;encoder.releaseOutputBuffer(eo,false);}
+                    else if(eo>=0){if((info.flags&MediaCodec.BUFFER_FLAG_CODEC_CONFIG)!=0)info.size=0;if(info.size>0){if(!muxStarted)throw new Exception("El codificador no pudo preparar el archivo.");ByteBuffer b=encoder.getOutputBuffer(eo);if(b!=null)muxer.writeSampleData(videoOut,b,info);long pos=info.presentationTimeUs;if(prog!=null&&duration>0){int pct=(int)Math.min(90,pos*90/Math.max(1,clipDuration));if(pct/5!=lastPct/5){lastPct=pct;prog.porcentaje(pct);}}}if((info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0)encoderEos=true;encoder.releaseOutputBuffer(eo,false);}
                 }
                 if(decoderEos&&!encoderEos&&inputEos){/* drain encoder */}
             }
             if(!muxStarted)throw new Exception("No pude generar cuadros de video con el codificador del teléfono.");
             input.unselectTrack(vi);
-            if(ai>=0&&audioOut>=0){input.selectTrack(ai);ByteBuffer b=ByteBuffer.allocate(1<<20);MediaCodec.BufferInfo bi=new MediaCodec.BufferInfo();long last=-1;while(true){if(cancelado!=null&&cancelado.si())throw new Audio.Cancelacion();int track=input.getSampleTrackIndex();if(track<0)break;if(track!=ai){input.advance();continue;}long pts=input.getSampleTime();if(pts<0)break;b.clear();int n=input.readSampleData(b,0);if(n<0)break;long p=Math.max(0,pts-(firstPts<0?0:firstPts));if(p>last){bi.set(0,n,p,input.getSampleFlags());muxer.writeSampleData(audioOut,b,bi);last=p;}input.advance();}}
+            if(ai>=0&&audioOut>=0){input.selectTrack(ai);input.seekTo(clipStartUs,MediaExtractor.SEEK_TO_PREVIOUS_SYNC);ByteBuffer b=ByteBuffer.allocate(1<<20);MediaCodec.BufferInfo bi=new MediaCodec.BufferInfo();long last=-1;while(true){if(cancelado!=null&&cancelado.si())throw new Audio.Cancelacion();int track=input.getSampleTrackIndex();if(track<0)break;if(track!=ai){input.advance();continue;}long pts=input.getSampleTime();if(pts<0||pts>clipEndUs)break;if(pts>=clipStartUs){b.clear();int n=input.readSampleData(b,0);if(n<0)break;long p=pts-clipStartUs;if(p>last){bi.set(0,n,p,input.getSampleFlags());muxer.writeSampleData(audioOut,b,bi);last=p;}}input.advance();}}
             if(prog!=null)prog.porcentaje(100);
         }catch(Exception e){salida.delete();throw e;}
         finally{if(overlayBitmap!=null){try{overlayBitmap.recycle();}catch(Exception ignored){}}if(watermarkBitmap!=null){try{watermarkBitmap.recycle();}catch(Exception ignored){}}if(decoder!=null){try{if(decStarted)decoder.stop();}catch(Exception ignored){}try{decoder.release();}catch(Exception ignored){}}if(encoder!=null){try{if(encStarted)encoder.stop();}catch(Exception ignored){}try{encoder.release();}catch(Exception ignored){}}if(muxer!=null){try{if(muxStarted)muxer.stop();}catch(Exception ignored){}try{muxer.release();}catch(Exception ignored){}}try{input.release();}catch(Exception ignored){}}

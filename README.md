@@ -1,29 +1,35 @@
 # Estudio Pro Company para Android
 
-Aplicación Android nativa accesible en Java, paquete `com.aplicacionescompany.estudiopro`. Código abierto derivado bajo MIT con avisos de terceros incluidos.
+Aplicación Android nativa accesible en Java, paquete `com.aplicacionescompany.estudiopro`. Derivada bajo MIT con avisos de terceros incluidos.
 
-## Versión estable
+## Versión estable 2.1
 
-La versión estable vigente es **2.0**. La APK arm64-v8a fue compilada, alineada y firmada; se verificaron paquete, versión y firma v3. Aún falta confirmación de prueba en un teléfono. La versión estable y el manifiesto de actualización permanecen sin cambios. Android siempre muestra su confirmación de instalación.
+La APK 2.1 arm64-v8a fue compilada, alineada y firmada; se verificaron paquete, `versionCode` 34, versión y firma v3. **No se ha probado aún en un teléfono.** Android mostrará su confirmación de instalación.
 
-- [Descargar Estudio Pro Company estable 2.0](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/EstudioProCompany-2.0-release-signed.apk)
-- [Manifiesto de actualización estable](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/version.json)
+- [Descargar Estudio Pro Company 2.1 (APK)](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.1/EstudioProCompany-2.1-release-signed.apk)
+- [Manifiesto del actualizador](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.1/version.json)
+- [Código fuente 2.1](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.1/EstudioProCompanyAudio-source-2.1.tar.gz)
+- [Ver lanzamientos](https://github.com/isaitduran8-star/EstudioProCompany/releases)
 
-## Prelanzamiento experimental 2.1-prealpha
+### Cambios principales
 
-Esta compilación experimental incorpora respaldo ZIP portable para proyectos de video (incluye medios y valida sus SHA-256), posición numérica accesible del recorte, una película completa de ejemplo descargable bajo petición y reproducción/pausa de vistas previas dentro de la pantalla actual. El formato vertical/horizontal, las transiciones visuales y el autoguardado ya existían; se conservaron, sin duplicarlos.
+- Silencio digital configurable al inicio y/o final del audio; se integra al historial de edición y se puede deshacer.
+- Borrador de subtítulos SRT con tiempos estimados automáticamente desde audio usando Gemini; requiere clave propia y conexión, y debe revisarse en el editor SRT existente.
+- Deshacer/rehacer hasta 20 versiones de datos de proyectos de video guardados.
+- Cola de compresión para varios videos.
+- Recorte de video recodificado con selección por cuadro (H.264).
+- Carpetas elegidas por el usuario para respaldos de proyectos de video/audio y guiones TTS. Los originales editables permanecen en el espacio privado de la app; si no se elige carpeta, se conserva el guardado predeterminado de la app.
+- Saludo navideño en el diálogo de bienvenida.
 
-- [Ver notas y descargar el APK experimental 2.1-prealpha](https://github.com/isaitduran8-star/EstudioProCompany/releases/tag/2.1-prealpha)
-- Esta build fue compilada, firmada y validada en CI, pero **no está probada en dispositivo**. Es arm64-v8a y requiere Android 10/API 29+.
-
-El actualizador estable no se cambió para que no ofrezca automáticamente la prealpha.
+La compilación automática valida paquete, versión, alineación y firma, pero no sustituye las pruebas funcionales en distintos teléfonos y códecs.
 
 ## Compatibilidad y avisos
 
-- Requiere Android 10 / API 29 o posterior y dispositivo arm64-v8a; no funciona en teléfonos solo de 32 bits.
-- Los pesos/checkpoints de Phonon español y Pocket TTS se descargan por separado. El checkpoint Phonon español es CC BY-NC 4.0, no comercial.
-- El modelo Demucs se descarga por separado. Mientras se aclara la contradicción de licencia de los pesos, su uso queda limitado a evaluación personal no comercial.
-- Los recursos Big Buck Bunny se descargan de Blender Foundation con atribución CC BY 3.0; derechos y hashes están en los avisos fuente.
-- Lee `LICENSE-ORIGINAL-MIT.txt`, `third_party/` y los avisos del archivo fuente antes de redistribuir.
+- Requiere Android 10 / API 29 o posterior y dispositivo arm64-v8a.
+- El generador SRT envía el audio a Gemini, con la clave del usuario; no lo uses con audio confidencial sin revisar las condiciones del servicio.
+- El recorte exacto recodifica H.264 y depende de los códecs disponibles.
+- Los pesos/checkpoints de Phonon, Pocket TTS y Demucs se descargan por separado y tienen sus propios términos. El checkpoint Phonon español es CC BY-NC 4.0; los pesos Demucs tienen una licencia publicada contradictoria y se limitan a evaluación personal no comercial hasta aclararlo.
+- Big Buck Bunny se descarga bajo CC BY 3.0 con la atribución indicada en los avisos fuente.
+- Lee `LICENSE-ORIGINAL-MIT.txt`, `third_party/` y los avisos del paquete fuente antes de redistribuir.
 
 El repositorio privado `EstudioProCompany-Phonon-build` se mantiene separado para compilaciones. No incluye credenciales ni claves de firma.
