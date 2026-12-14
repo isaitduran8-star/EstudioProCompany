@@ -4,15 +4,14 @@ Aplicación Android nativa accesible en Java, paquete `com.aplicacionescompany.e
 
 ## Versión estable
 
-La última versión estable es **2.1.1** (versionCode 35). Corrige el conflicto de identificador del selector al elegir canciones para separar voz e instrumental: anteriormente se podía interpretar como una solicitud de importar respaldo de video.
+La última versión estable es **2.8.1** (versionCode 51). Añade un modo rápido opcional de Whisper local (hasta 4 hilos de CPU frente a 2 en equilibrado), con modo equilibrado predeterminado y aviso de consumo, temperatura y rendimiento variable. También incorpora fundidos de audio independientes, biblioteca local de videos y exportación ZIP de Mis efectos.
 
-- [Descargar Estudio Pro Company estable 2.1.1](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/EstudioProCompany-2.1.1-release-signed.apk)
+- [Descargar Estudio Pro Company estable 2.8.1](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.8.1/EstudioProCompany-2.8.1-release-signed.apk)
 - [Manifiesto del actualizador](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/version.json)
-- [Código fuente 2.1.1](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/EstudioProCompanyAudio-source-2.1.1.tar.gz)
+- [Código fuente 2.8.1](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.8.1/EstudioProCompanyAudio-source-2.8.1.tar.gz)
+- [Notas de la versión](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.8.1/NOTAS-DE-LANZAMIENTO-2.8.1.md)
 
-La versión 2.1 agregó silencio configurable al inicio/final de audio, generación de SRT con tiempos estimados, historial de proyectos de video, cola de compresión, recorte por cuadro y carpetas personalizadas para respaldos. La 2.1.1 conserva esas funciones y corrige la selección para Demucs.
-
-La APK 2.1.1 se compila, firma y valida en CI antes de publicarse; la validación no sustituye pruebas funcionales en teléfono. Requiere Android 10/API 29 o posterior y arm64-v8a. La aplicación conserva el mismo paquete y certificado que la 2.0; Android siempre solicita confirmar la instalación.
+La APK 2.8.1 fue compilada, alineada y firmada con la identidad de producción existente; package, versionCode y firma se verificaron. La prueba funcional fue confirmada por el usuario. Requiere Android 10/API 29 o posterior y arm64-v8a.
 
 ## Compatibilidad y avisos
 
