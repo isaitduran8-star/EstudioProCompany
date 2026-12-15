@@ -4,14 +4,14 @@ Aplicación Android nativa accesible en Java, paquete `com.aplicacionescompany.e
 
 ## Versión estable
 
-La última versión estable es **2.8.1** (versionCode 51). Añade un modo rápido opcional de Whisper local (hasta 4 hilos de CPU frente a 2 en equilibrado), con modo equilibrado predeterminado y aviso de consumo, temperatura y rendimiento variable. También incorpora fundidos de audio independientes, biblioteca local de videos y exportación ZIP de Mis efectos.
+La última versión estable es **2.9.0** (versionCode 52). Añade importación de Mis efectos desde ZIP, música de fondo al crear videos con imágenes y sugerencias opcionales de edición de video con Gemini. También conserva todas las funciones acumuladas de Pro, incluido el modo rápido opcional de Whisper.
 
-- [Descargar Estudio Pro Company estable 2.8.1](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.8.1/EstudioProCompany-2.8.1-release-signed.apk)
+- [Descargar Estudio Pro Company estable 2.9.0](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.9.0/EstudioProCompany-2.9.0-release-signed.apk)
 - [Manifiesto del actualizador](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/version.json)
-- [Código fuente 2.8.1](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.8.1/EstudioProCompanyAudio-source-2.8.1.tar.gz)
-- [Notas de la versión](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.8.1/NOTAS-DE-LANZAMIENTO-2.8.1.md)
+- [Código fuente 2.9.0](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.9.0/EstudioProCompanyAudio-source-2.9.0.tar.gz)
+- [Notas de la versión](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.9.0/NOTAS-DE-LANZAMIENTO-2.9.0.md)
 
-La APK 2.8.1 fue compilada, alineada y firmada con la identidad de producción existente; package, versionCode y firma se verificaron. La prueba funcional fue confirmada por el usuario. Requiere Android 10/API 29 o posterior y arm64-v8a.
+La APK 2.9.0 fue compilada, alineada y firmada con la identidad de producción existente; package, versionCode y firma se verificaron. La prueba funcional fue confirmada por el usuario. Requiere Android 10/API 29 o posterior y arm64-v8a.
 
 ## Compatibilidad y avisos
 
