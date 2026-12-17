@@ -1,0 +1,8 @@
+{
+  "packageName": "com.aplicacionescompany.estudiopro",
+  "versionCode": 54,
+  "versionName": "2.10.0",
+  "apkUrl": "https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/EstudioProCompany-2.10.0-release-signed.apk",
+  "sha256": "5d76994bf5b8496efd41424d72283e2f47001b4019993f2a4737066990251153",
+  "notas": "RNNoise local, OGG/Opus, reproductor interno accesible, recepción de medios compartidos y video negro automático desde audio, sin imágenes ni IA."
+}
