@@ -4,14 +4,14 @@ Aplicación Android nativa accesible en Java, paquete `com.aplicacionescompany.e
 
 ## Versión estable
 
-La última versión estable es **2.9.0** (versionCode 52). Añade importación de Mis efectos desde ZIP, música de fondo al crear videos con imágenes y sugerencias opcionales de edición de video con Gemini. También conserva todas las funciones acumuladas de Pro, incluido el modo rápido opcional de Whisper.
+La última versión estable es **2.10.0** (versionCode 54). Añade reducción local de ruido de voz con RNNoise, conversión OGG/Opus, reproducción interna accesible de audio y video, recepción de medios y ZIP compartidos, y creación de videos MP4 con fondo negro desde un audio, sin imágenes ni IA.
 
-- [Descargar Estudio Pro Company estable 2.9.0](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.9.0/EstudioProCompany-2.9.0-release-signed.apk)
+- [Descargar Estudio Pro Company estable 2.10.0](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.10.0/EstudioProCompany-2.10.0-release-signed.apk)
 - [Manifiesto del actualizador](https://github.com/isaitduran8-star/EstudioProCompany/releases/latest/download/version.json)
-- [Código fuente 2.9.0](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.9.0/EstudioProCompanyAudio-source-2.9.0.tar.gz)
-- [Notas de la versión](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.9.0/NOTAS-DE-LANZAMIENTO-2.9.0.md)
+- [Código fuente 2.10.0](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.10.0/EstudioProCompanyAudio-source-2.10.0.tar.gz)
+- [Notas de la versión](https://github.com/isaitduran8-star/EstudioProCompany/releases/download/2.10.0/NOTAS-DE-LANZAMIENTO-2.10.0.md)
 
-La APK 2.9.0 fue compilada, alineada y firmada con la identidad de producción existente; package, versionCode y firma se verificaron. La prueba funcional fue confirmada por el usuario. Requiere Android 10/API 29 o posterior y arm64-v8a.
+La APK 2.10.0 fue compilada, alineada y firmada con la identidad de producción existente; package, versionCode y firma se verificaron. La prueba funcional fue confirmada por el usuario. Requiere Android 10/API 29 o posterior y arm64-v8a.
 
 ## Compatibilidad y avisos
 
